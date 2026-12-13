@@ -69,6 +69,29 @@ struct Annotation: Identifiable {
     }
 }
 
+// Draw only in the editor. Printing and PDF use a separate layout manager,
+// and the user's own background colours stay in the document unchanged.
+final class ReviewLayoutManager: NSLayoutManager {
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
+        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+        guard glyphsToShow.length > 0, let storage = textStorage, let container = textContainers.first,
+              let context = UIGraphicsGetCurrentContext() else { return }
+        let visible = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setFillColor(red: 0.3, green: 0.64, blue: 1, alpha: 0.26)
+        storage.enumerateAttribute(.reviewNote, in: visible) { value, run, _ in
+            guard let data = value as? Data,
+                  let note = try? JSONDecoder().decode(ReviewNote.self, from: data), !note.resolved else { return }
+            let glyphs = self.glyphRange(forCharacterRange: run, actualCharacterRange: nil)
+            self.enumerateEnclosingRects(forGlyphRange: glyphs,
+                withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
+                context.fill(rect.offsetBy(dx: origin.x, dy: origin.y))
+            }
+        }
+    }
+}
+
 enum EditorPanel: String, Identifiable {
     case spelling, comments, compose, info, checklist
     var id: String { rawValue }
@@ -78,13 +101,8 @@ extension EditingControls {
     func refreshNotes() {
         guard let view else { return }
         let notes = Annotation.all(in: view.textStorage)
-        let manager = view.layoutManager
         if noteCount > 0 || !notes.isEmpty {
-            manager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: view.textStorage.length))
-            for item in notes where !item.note.resolved {
-                manager.addTemporaryAttribute(.backgroundColor,
-                    value: UIColor(red: 0.81, green: 0.9, blue: 1, alpha: 1), forCharacterRange: item.range)
-            }
+            view.layoutManager.invalidateDisplay(forCharacterRange: NSRange(location: 0, length: view.textStorage.length))
         }
         if noteCount != notes.count { noteCount = notes.count }
     }

@@ -638,6 +638,39 @@ extension WordCraftTests {
     }
 
     @MainActor
+    func testOpenCommentOnlyTintsEditorAndNotPrintedPage() throws {
+        let view = PaperTextView.make()
+        view.frame = CGRect(x: 0, y: 0, width: 650, height: 640)
+        view.attributedText = NSAttributedString(string: "Am Meer", attributes: [.font: UIFont.systemFont(ofSize: 17)])
+        let controls = EditingControls()
+        controls.view = view
+        func background() throws -> Data {
+            let manager = view.layoutManager
+            manager.ensureLayout(for: view.textContainer)
+            let glyphs = manager.glyphRange(for: view.textContainer)
+            return try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 200, height: 80)).image { _ in
+                manager.drawBackground(forGlyphRange: glyphs, at: .zero)
+            }.pngData())
+        }
+        func printed() throws -> Data {
+            let source = RichDocument(text: view.attributedText)
+            let pdf = try XCTUnwrap(PDFDocument(data: source.layout.render(source).data))
+            let page = try XCTUnwrap(pdf.page(at: 0))
+            return try XCTUnwrap(page.thumbnail(of: source.layout.bounds.size, for: .mediaBox).pngData())
+        }
+        let plain = try background()
+        let paper = try printed()
+        var note = ReviewNote(body: "Zeit ergänzen")
+        let anchor = (view.text as NSString).range(of: "Meer")
+        XCTAssertTrue(controls.annotate(anchor, quote: "Meer", note: note))
+        XCTAssertNotEqual(try background(), plain)
+        XCTAssertEqual(try printed(), paper)
+        note.resolved = true
+        XCTAssertTrue(controls.annotate(anchor, quote: "Meer", note: note))
+        XCTAssertEqual(try background(), plain)
+    }
+
+    @MainActor
     func testCommentMovesWithTextAndUndoRestoresIt() throws {
         let view = TestTextView()
         let controls = EditingControls()

@@ -102,7 +102,7 @@ final class PaperTextView: UITextView {
 
     static func make() -> PaperTextView {
         let storage = NSTextStorage()
-        let manager = NSLayoutManager()
+        let manager = ReviewLayoutManager()
         manager.allowsNonContiguousLayout = false
         let container = PaperContainer(size: CGSize(width: PageLayout().bodySize.width,
                                                     height: CGFloat.greatestFiniteMagnitude))
