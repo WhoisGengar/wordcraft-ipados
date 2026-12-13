@@ -4,7 +4,28 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
-## Direkt von 0.3 oder 0.4 auf 0.8 aktualisieren
+## Korrekturen in Version 0.8.1
+
+- Beim Schreiben zählt der freie Platz unter dem Text zur Blattfläche. Die App hält die
+  sichtbare Schreibposition, bis die Schreibmarke an den Rand kommt.
+- Spreize zwei Finger zum Vergrößern oder ziehe sie zusammen zum Verkleinern.
+  In der Statusleiste unten kannst du mit **−** und **+** von 50 bis 300 Prozent zoomen.
+  Tippe auf die Prozentzahl und wähle **Standardansicht (100 %)** zum Zurücksetzen.
+  Die Prozentwerte beziehen sich auf die Ausgangsansicht im aktuellen Fenster.
+  Für die Tastatur gibt es **⌘+**, **⌘−** und **⌘0**. Der Zoom ändert die PDF-Ausgabe nicht.
+- Klicke oder tippe einmal auf eine Tabelle oder ein Bild. Am blauen Rahmen erkennst du
+  die Auswahl. Ein zweiter Klick oder **Tabelle bearbeiten** bzw. **Bild bearbeiten** im
+  Menüband öffnet den Dialog. Per Rechtsklick oder langem Drücken erreichst du das Objektmenü.
+- Ziehe das Objekt im Dokument nach oben oder unten. Die blaue Linie markiert den
+  neuen Absatzplatz. Im Menüband kannst du auch **Nach oben** oder **Nach unten** wählen.
+  **Fertig** verlässt die Auswahl. Mit **Rückgängig** lässt sich ein Verschieben zurücknehmen.
+  Bilder und Tabellen bleiben zwischen den Absätzen im Textfluss.
+- Prüfe bei eingeblendeter Tastatur eine kurze erste Zeile, schreibe über die Blattgrenze
+  hinweg und tippe nach dem Zurückscrollen wieder im ersten Absatz. Probiere das auch bei
+  150 Prozent. Öffne eine vorhandene Tabelle, ändere eine Zelle und kontrolliere das Ergebnis
+  nach dem Schließen und erneuten Öffnen.
+
+## Direkt von 0.3, 0.4 oder 0.8 auf 0.8.1 aktualisieren
 
 Sichere deine Dokumente. Lass die alte App installiert. Starte AltServer am Laptop und
 verbinde das entsperrte iPad. Verwende denselben Apple Account und wähle in AltStore

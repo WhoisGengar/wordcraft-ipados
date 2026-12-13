@@ -32,6 +32,7 @@ struct EditorRibbon: View {
                         ForEach(RibbonPage.allCases, id: \.self) { item in
                             let active = item == page && !collapsed
                             Button {
+                                controls.selectedObject = nil
                                 page = item
                                 collapsed = false
                             } label: {
@@ -55,21 +56,26 @@ struct EditorRibbon: View {
                 action("Undo", "arrow.uturn.backward") { controls.undo() }
                 action("Redo", "arrow.uturn.forward") { controls.redo() }
                 action(collapsed ? "Show ribbon" : "Hide ribbon", collapsed ? "chevron.down" : "chevron.up") {
+                    controls.selectedObject = nil
                     collapsed.toggle()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .option])
             }
             .padding(.horizontal, 6)
-            if !collapsed {
+            if !collapsed || controls.selectedObject != nil {
                 Divider()
                 ScrollView(.horizontal) {
                     HStack(spacing: 2) {
-                        switch page {
-                        case .home: home
-                        case .insert: insert
-                        case .layout: layout
-                        case .review: review
-                        case .view: viewOptions
+                        if let target = controls.selectedObject {
+                            objectActions(target)
+                        } else {
+                            switch page {
+                            case .home: home
+                            case .insert: insert
+                            case .layout: layout
+                            case .review: review
+                            case .view: viewOptions
+                            }
                         }
                     }
                     .frame(minHeight: 44)
@@ -78,7 +84,10 @@ struct EditorRibbon: View {
                     .padding(.vertical, 5)
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .id(page)
+                .id(controls.selectedObject == nil ? page.title : "object")
+                .onChange(of: controls.selectedObject) { _, object in
+                    if object != nil { collapsed = false }
+                }
                 .background(Color(uiColor: .systemBackground))
             }
             Divider()
@@ -128,6 +137,25 @@ struct EditorRibbon: View {
             Text(name).font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder private func objectActions(_ target: ObjectTarget) -> some View {
+        HStack(spacing: 20) {
+            Button { controls.open(target) } label: { Label(target.editTitle, systemImage: "pencil") }
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.accentColor)
+                .keyboardShortcut(.return, modifiers: [.command])
+            Divider().frame(height: 32)
+            Button("Move up", systemImage: "arrow.up") { controls.step(target, down: false) }
+                .disabled(controls.stepDestination(for: target, down: false) == nil)
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            Button("Move down", systemImage: "arrow.down") { controls.step(target, down: true) }
+                .disabled(controls.stepDestination(for: target, down: true) == nil)
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            Button("Done", systemImage: "checkmark") { controls.selectedObject = nil }
+                .keyboardShortcut(.cancelAction)
+        }
+        .frame(minHeight: 62)
     }
 
     @ViewBuilder private var home: some View {
@@ -298,6 +326,42 @@ struct EditorRibbon: View {
     }
 }
 
+private struct ZoomTools: View {
+    @ObservedObject var controls: EditingControls
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { controls.setZoom(controls.zoom - 0.1) } label: {
+                Image(systemName: "minus").frame(width: 44, height: 44)
+            }
+            .disabled(controls.zoom <= 0.5)
+            .accessibilityLabel("Zoom out")
+            .help("Zoom out")
+            .keyboardShortcut("-")
+            Menu {
+                Button("Reset zoom") { controls.setZoom(1) }.keyboardShortcut("0")
+                ForEach([50, 75, 100, 125, 150, 200, 250, 300], id: \.self) { value in
+                    Button(String(value) + " %") { controls.setZoom(CGFloat(value) / 100) }
+                }
+            } label: {
+                Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %")
+                    .monospacedDigit()
+                    .frame(minWidth: 58, minHeight: 44)
+            }
+            .accessibilityLabel("Zoom")
+            .accessibilityValue(Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %"))
+            Button { controls.setZoom(controls.zoom + 0.1) } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44)
+            }
+            .disabled(controls.zoom >= 3)
+            .accessibilityLabel("Zoom in")
+            .help("Zoom in")
+            .keyboardShortcut("+")
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
 struct EditorStatus: View {
     let text: String
     @ObservedObject var controls: EditingControls
@@ -307,57 +371,63 @@ struct EditorStatus: View {
 
     var body: some View {
         let counts = needsBackgroundCount ? longTextCounts : document_counts(text)
-        HStack {
-            if controls.paged {
-                Menu {
-                    Button("First page") { controls.go(to: 1) }
-                    Button("Previous page") { controls.go(to: controls.currentPage - 1) }
-                        .disabled(controls.currentPage <= 1)
-                    Button("Next page") { controls.go(to: controls.currentPage + 1) }
-                        .disabled(controls.currentPage >= controls.pageCount)
-                    Button("Last page") { controls.go(to: controls.pageCount) }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("Page")
-                        Text(verbatim: String(controls.currentPage))
-                        Text("of")
-                        Text(verbatim: String(controls.pageCount))
+        ScrollView(.horizontal) {
+            HStack {
+                if controls.paged {
+                    Menu {
+                        Button("First page") { controls.go(to: 1) }
+                        Button("Previous page") { controls.go(to: controls.currentPage - 1) }
+                            .disabled(controls.currentPage <= 1)
+                        Button("Next page") { controls.go(to: controls.currentPage + 1) }
+                            .disabled(controls.currentPage >= controls.pageCount)
+                        Button("Last page") { controls.go(to: controls.pageCount) }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Page")
+                            Text(verbatim: String(controls.currentPage))
+                            Text("of")
+                            Text(verbatim: String(controls.pageCount))
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    Divider().frame(height: 18)
+                }
+                Button { statistics = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "text.alignleft")
+                        if let counts {
+                            Text(verbatim: String(counts.words))
+                            Text(verbatim: counts.words == 1 ? String(localized: "Word") : String(localized: "Words"))
+                        } else {
+                            Text("Word count")
+                        }
                     }
                     .frame(minHeight: 44)
                 }
-                Divider().frame(height: 18)
-            }
-            Button { statistics = true } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "text.alignleft")
-                    if let counts {
-                        Text(verbatim: String(counts.words))
-                        Text(verbatim: counts.words == 1 ? String(localized: "Word") : String(localized: "Words"))
-                    } else {
-                        Text("Word count")
-                    }
+                .keyboardShortcut("w", modifiers: [.command, .option])
+                Spacer(minLength: 0)
+                ZoomTools(controls: controls)
+                Button {
+                    controls.paged.toggle()
+                } label: {
+                    Image(systemName: controls.paged ? "doc.text" : "text.justify")
+                        .frame(minWidth: 44, minHeight: 44)
                 }
-                .frame(minHeight: 44)
-            }
-            .keyboardShortcut("w", modifiers: [.command, .option])
-            Spacer()
-            Button {
-                controls.paged.toggle()
-            } label: {
-                Image(systemName: controls.paged ? "doc.text" : "text.justify")
+                .accessibilityLabel(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
+                .help(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
+                .keyboardShortcut("d", modifiers: [.command, .option])
+                Button("Find", systemImage: "magnifyingglass") { controls.find() }
+                    .labelStyle(.iconOnly)
+                    .help("Find")
+                    .keyboardShortcut("f")
                     .frame(minWidth: 44, minHeight: 44)
             }
-            .accessibilityLabel(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
-            .help(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
-            .keyboardShortcut("d", modifiers: [.command, .option])
-            Button("Find", systemImage: "magnifyingglass") { controls.find() }
-                .labelStyle(.iconOnly)
-                .help("Find")
-                .keyboardShortcut("f")
-                .frame(minWidth: 44, minHeight: 44)
+            .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in max(490, length - 20) }
+            .padding(.horizontal, 10)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .scrollIndicators(.hidden)
         .font(.subheadline)
-        .padding(.horizontal, 10)
         .background(.bar)
         .task(id: text) {
             // Avoid counting the full document on the UI thread after every keystroke.

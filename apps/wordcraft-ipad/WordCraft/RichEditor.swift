@@ -5,6 +5,14 @@ import UIKit
 final class EditingControls: ObservableObject {
     weak var view: UITextView?
     @Published var paged = true
+    @Published var objectDraft: Draft?
+    @Published var selectedObject: ObjectTarget?
+    @Published var zoom: CGFloat = 1
+
+    func setZoom(_ factor: CGFloat) {
+        zoom = min(3, max(0.5, factor))
+    }
+
     @Published var layout = PageLayout()
     @Published private(set) var currentPage = 1
     @Published private(set) var pageCount = 1
@@ -194,11 +202,12 @@ final class EditingControls: ObservableObject {
                 result.append(separator)
             }
         }
+        selectedObject = nil
         apply(result, at: range, selection: NSRange(location: range.location + result.length, length: 0))
         view.typingAttributes = [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: UIColor.black]
     }
 
-    private func apply(_ value: NSAttributedString, at range: NSRange, selection: NSRange) {
+    func apply(_ value: NSAttributedString, at range: NSRange, selection: NSRange) {
         guard let view, NSMaxRange(range) <= view.textStorage.length else { return }
         let previous = view.textStorage.attributedSubstring(from: range)
         let oldSelection = view.selectedRange
@@ -222,14 +231,14 @@ final class EditingControls: ObservableObject {
 
 struct RichEditor: UIViewRepresentable {
     @Binding var document: RichDocument
-    let controls: EditingControls
+    @ObservedObject var controls: EditingControls
     let paper: PageLayout?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(document: $document, controls: controls)
     }
 
-    func makeUIView(context: Context) -> PaperTextView {
+    func makeUIView(context: Context) -> EditorSurface {
         let view = PaperTextView.make()
         view.didTurnPage = { [weak controls] page, count in controls?.showPage(page, of: count) }
         view.accessibilityLabel = String(localized: "Document text")
@@ -245,15 +254,19 @@ struct RichEditor: UIViewRepresentable {
         view.delegate = context.coordinator
         controls.view = view
         Task { @MainActor in controls.refresh() }
-        return view
+        context.coordinator.displayed = document.text
+        return EditorSurface(editor: view, controls: controls)
     }
 
-    func updateUIView(_ view: PaperTextView, context: Context) {
-        view.configure(paper)
+    func updateUIView(_ surface: EditorSurface, context: Context) {
+        let view = surface.editor
+        surface.configure(paper: paper, zoom: controls.zoom)
         view.isEditable = context.environment.isEnabled
         context.coordinator.document = $document
         // Replacing the storage on every keystroke disrupts composition and undo.
-        guard view.markedTextRange == nil, !view.attributedText.isEqual(to: document.text) else { return }
+        guard view.markedTextRange == nil, context.coordinator.displayed !== document.text else { return }
+        context.coordinator.displayed = document.text
+        guard !view.attributedText.isEqual(to: document.text) else { return }
         view.attributedText = document.text
         view.invalidatePages()
         Task { @MainActor in controls.refresh() }
@@ -262,6 +275,7 @@ struct RichEditor: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
         var document: Binding<RichDocument>
+        var displayed: NSAttributedString?
         let controls: EditingControls
 
         init(document: Binding<RichDocument>, controls: EditingControls) {
@@ -269,9 +283,17 @@ struct RichEditor: UIViewRepresentable {
             self.controls = controls
         }
 
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            (textView as? PaperTextView)?.rememberViewport()
+            return true
+        }
+
         func textViewDidChange(_ textView: UITextView) {
+            if controls.selectedObject != nil { controls.selectedObject = nil }
             (textView as? PaperTextView)?.invalidatePages(followCaret: true)
-            document.wrappedValue = RichDocument(text: textView.attributedText, layout: controls.layout)
+            let snapshot = RichDocument(text: textView.attributedText, layout: controls.layout)
+            displayed = snapshot.text
+            document.wrappedValue = snapshot
             controls.refresh()
         }
 

@@ -7,7 +7,7 @@ struct ObjectTarget: Equatable, Identifiable {
     let model: DocumentObject
 }
 
-private struct Draft: Identifiable {
+struct Draft: Identifiable {
     let id = UUID()
     let target: ObjectTarget?
     let model: DocumentObject
@@ -15,7 +15,6 @@ private struct Draft: Identifiable {
 
 struct ObjectTools: View {
     @ObservedObject var controls: EditingControls
-    @State private var draft: Draft?
     @State private var showingBands = false
     @State private var picking = false
     @State private var library = false
@@ -25,7 +24,7 @@ struct ObjectTools: View {
 
     var body: some View {
         Button("Table", systemImage: "tablecells") {
-            draft = Draft(target: nil, model: .newTable)
+            controls.objectDraft = Draft(target: nil, model: .newTable)
         }
         .keyboardShortcut("t", modifiers: [.command, .option])
         Menu {
@@ -60,15 +59,12 @@ struct ObjectTools: View {
                 let model = target.model
                 let title = model.cells != nil ? String(localized: "Table") : String(localized: "Picture")
                 Button {
-                    draft = Draft(target: target, model: model)
+                    controls.objectDraft = Draft(target: target, model: model)
                 } label: {
                     Text(verbatim: "\(index + 1). \(title) · \(model.description.prefix(38))")
                 }
             }
         } label: { Label("Edit object", systemImage: "pencil") }
-        .sheet(item: $draft) { item in
-            ObjectEditor(controls: controls, target: item.target, model: item.model)
-        }
         Button("Header and footer", systemImage: "doc.text") { showingBands = true }
             .sheet(isPresented: $showingBands) { BandEditor(controls: controls, layout: controls.layout) }
             .alert("Document Error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -85,7 +81,7 @@ struct ObjectTools: View {
                     let data = try await read()
                     return try DocumentObject.photo(data)
                 }.value
-                draft = Draft(target: nil, model: model)
+                controls.objectDraft = Draft(target: nil, model: model)
             } catch {
                 self.error = DocumentExchange.message(for: error)
             }
@@ -122,7 +118,7 @@ private struct BandEditor: View {
     }
 }
 
-private struct ObjectEditor: View {
+struct ObjectEditor: View {
     @ObservedObject var controls: EditingControls
     let target: ObjectTarget?
     @State var model: DocumentObject

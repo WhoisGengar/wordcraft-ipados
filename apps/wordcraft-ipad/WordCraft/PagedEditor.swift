@@ -50,7 +50,54 @@ final class PaperTextView: UITextView {
     var didTurnPage: ((Int, Int) -> Void)?
     private var reported = (0, 0)
     private var reporting = false
+    weak var surface: EditorSurface?
+    private var editOrigin: CGPoint?
     private var followInsertion = false
+    private var pageExtent: CGSize = .zero
+
+    // UIKit scrolls the caret inside the content area minus the scroll insets.
+    // The unused part of the last sheet is paper, never an occluding inset.
+    override var contentSize: CGSize {
+        get { super.contentSize }
+        set {
+            let size = CGSize(width: max(newValue.width, pageExtent.width),
+                              height: max(newValue.height, pageExtent.height))
+            if super.contentSize != size { super.contentSize = size }
+        }
+    }
+
+    private func reserveSheets(_ layout: PageLayout?) {
+        let extent = layout.map {
+            CGSize(width: $0.bounds.width + 2 * Self.edge,
+                   height: CGFloat(sheetCount - 1) * $0.pitch + $0.bounds.height + 2 * Self.edge)
+        } ?? .zero
+        guard pageExtent != extent else { return }
+        pageExtent = extent
+        if layout != nil { contentSize = extent }
+    }
+
+    func rememberViewport() {
+        editOrigin = contentOffset
+    }
+
+    func bounded(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: min(max(0, point.x), max(0, contentSize.width - bounds.width)),
+                y: min(max(0, point.y), max(0, contentSize.height - bounds.height)))
+    }
+
+    // Only move along axes where the insertion point leaves the visible area.
+    func reveal(_ rect: CGRect, from origin: CGPoint) {
+        guard rect.minY.isFinite, rect.minX.isFinite, !isDragging, !isDecelerating else { return }
+        var point = origin
+        if rect.minY < point.y { point.y = rect.minY - 12 }
+        else if rect.maxY > point.y + bounds.height { point.y = rect.maxY - bounds.height + 12 }
+        if rect.minX < point.x { point.x = rect.minX - 12 }
+        else if rect.maxX > point.x + bounds.width { point.x = rect.maxX - bounds.width + 12 }
+        let target = bounded(point)
+        if abs(target.y - contentOffset.y) > 0.5 || abs(target.x - contentOffset.x) > 0.5 {
+            setContentOffset(target, animated: false)
+        }
+    }
     private var paper: PageLayout? { (textContainer as? PaperContainer)?.paper }
 
     static func make() -> PaperTextView {
@@ -74,17 +121,18 @@ final class PaperTextView: UITextView {
         let width = layout?.bodySize.width ?? max(1, bounds.width - 2 * edge)
         guard container.paper != layout || abs(container.size.width - width) > 0.01 ||
                 textContainerInset.left != edge else { return }
+        reserveSheets(layout)
         container.configure(paper: layout, width: width)
         textContainerInset = UIEdgeInsets(top: edge, left: edge, bottom: edge, right: edge)
         backgroundColor = layout == nil ? .white : UIColor(white: 0.925, alpha: 1)
         sheets.values.forEach { $0.removeFromSuperlayer() }
         sheets.removeAll()
-        contentInset = .zero
         invalidatePages()
     }
 
     func invalidatePages(followCaret: Bool = false) {
         followInsertion = followCaret
+        if !followCaret { editOrigin = nil }
         dirty = true
         setNeedsLayout()
     }
@@ -92,7 +140,12 @@ final class PaperTextView: UITextView {
     override func layoutSubviews() {
         if paper == nil, bounds.width > 32 { configure(nil) }
         super.layoutSubviews()
-        guard bounds.width > 0, bounds.height > 0, let paper else { return }
+        defer { surface?.updateObjects() }
+        guard bounds.width > 0, bounds.height > 0, let paper else {
+            editOrigin = nil
+            followInsertion = false
+            return
+        }
         if dirty {
             dirty = false
             layoutManager.ensureLayout(for: textContainer)
@@ -100,24 +153,22 @@ final class PaperTextView: UITextView {
             let end = max(used.maxY, layoutManager.extraLineFragmentRect.maxY)
             sheetCount = 1 + paper.pageIndex(at: max(0, end - 0.01))
         }
-        // Keep the entire last sheet scrollable even when it contains just one line.
-        let total = CGFloat(sheetCount) * paper.pitch + 2 * Self.edge - (paper.pitch - paper.bounds.height)
-        let bottom = max(0, total - contentSize.height)
-        if abs(contentInset.bottom - bottom) > 0.5 { contentInset.bottom = bottom }
+        reserveSheets(paper)
+        let follow = followInsertion
+        let origin = editOrigin ?? contentOffset
+        followInsertion = false
+        if follow { editOrigin = nil }
         let first = min(sheetCount - 1, max(0, Int(floor(bounds.minY / paper.pitch)) - 1))
         let last = min(sheetCount - 1, max(first, Int(ceil(bounds.maxY / paper.pitch))))
         drawSheets(first...last, paper: paper)
         var visible = min(sheetCount - 1, paper.pageIndex(at: bounds.midY - textContainerInset.top))
         if isFirstResponder, let selection = selectedTextRange, selection.isEmpty {
             let caret = caretRect(for: selection.end)
-            if followInsertion && !bounds.contains(caret) {
-                scrollRectToVisible(caret.insetBy(dx: 0, dy: -12), animated: false)
-            }
+            if follow { reveal(caret, from: origin) }
             if bounds.intersects(caret.insetBy(dx: -1, dy: 0)) {
                 visible = min(sheetCount - 1, paper.pageIndex(at: caret.midY - textContainerInset.top))
             }
         }
-        followInsertion = false
         report(visible + 1, of: sheetCount)
     }
 

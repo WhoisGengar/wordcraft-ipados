@@ -145,3 +145,14 @@
 "Too many objects or too much image data." = "Zu viele Objekte oder zu große Bilder. Verkleinere das Bild oder teile das Dokument auf.";
 "The embedded object could not be converted." = "Das Objekt lässt sich nicht verarbeiten. Kürze lange Zellinhalte oder wähle ein anderes Bild.";
 "Use DOCX or PDF to share tables and pictures." = "Teile Tabellen und Bilder als DOCX oder PDF. Andere RTF-Apps können sie beim Speichern entfernen.";
+
+/* Zoom and direct object manipulation */
+"Zoom" = "Zoom";
+"Zoom out" = "Verkleinern";
+"Zoom in" = "Vergrößern";
+"Reset zoom" = "Standardansicht (100 %)";
+"Edit picture" = "Bild bearbeiten";
+"Edit table" = "Tabelle bearbeiten";
+"Move up" = "Nach oben";
+"Move down" = "Nach unten";
+"Select, then activate again to edit." = "Auswählen und zum Bearbeiten erneut aktivieren.";

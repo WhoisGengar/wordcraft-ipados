@@ -28,15 +28,8 @@ struct DocumentEditor: View {
         VStack(spacing: 0) {
             EditorRibbon(controls: editing, statistics: $statistics, previewing: $previewing)
                 .fixedSize(horizontal: false, vertical: true)
-            GeometryReader { area in
-                let paper = editing.paged ? editing.layout : nil
-                let width = paper.map { $0.bounds.width + 2 * PaperTextView.edge } ?? area.size.width
-                let scale = paper == nil ? 1 : max(0.1, min(1.15, area.size.width / width))
-                RichEditor(document: $document, controls: editing, paper: paper)
-                    .frame(width: width, height: area.size.height / scale)
-                    .scaleEffect(scale)
-                    .position(x: area.size.width / 2, y: area.size.height / 2)
-            }
+            RichEditor(document: $document, controls: editing, paper: editing.paged ? editing.layout : nil)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .background(Color(white: 0.925))
             EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
@@ -88,6 +81,9 @@ struct DocumentEditor: View {
                     }
                     .disabled(converting)
                 }
+            }
+            .sheet(item: $editing.objectDraft) { draft in
+                ObjectEditor(controls: editing, target: draft.target, model: draft.model)
             }
             .fullScreenCover(isPresented: $previewing) {
                 PagePreview(source: document, filename: fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft",

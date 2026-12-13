@@ -454,3 +454,149 @@ extension WordCraftTests {
         add(attachment)
     }
 }
+
+private struct WritingSample: View {
+    @State private var document = RichDocument()
+
+    var body: some View {
+        DocumentEditor(document: $document, fileURL: nil)
+    }
+}
+
+extension WordCraftTests {
+    @MainActor
+    func testVisibleCaretStaysStillWhileTypingWithShortViewport() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: WritingSample().frame(height: 470))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while descendant(PaperTextView.self, in: window) == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let editor = try XCTUnwrap(descendant(PaperTextView.self, in: window))
+        editor.becomeFirstResponder()
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertLessThan(editor.bounds.height, PageLayout().bodySize.height)
+        let top = editor.contentOffset.y
+        for char in "Guten Morgen! Hier beginnt die Reise." {
+            editor.insertText(String(char))
+            editor.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+            XCTAssertEqual(editor.contentOffset.y, top, accuracy: 1)
+            XCTAssertTrue(editor.bounds.intersects(editor.caretRect(for: editor.endOfDocument)))
+        }
+        XCTAssertEqual(editor.contentInset.bottom, 0)
+        XCTAssertGreaterThanOrEqual(editor.contentSize.height, PageLayout().bounds.height)
+        for i in 1...55 {
+            editor.insertText("\nAbsatz \(i)")
+            editor.layoutIfNeeded()
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertGreaterThan(editor.sheetCount, 1)
+        XCTAssertTrue(editor.bounds.intersects(editor.caretRect(for: editor.endOfDocument)))
+        editor.selectedRange = NSRange(location: 0, length: 0)
+        editor.setContentOffset(.zero, animated: false)
+        try await Task.sleep(for: .milliseconds(350))
+        for char in "Start " {
+            editor.insertText(String(char))
+            editor.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(30))
+            XCTAssertEqual(editor.contentOffset.y, 0, accuracy: 1)
+        }
+        XCTAssertTrue(editor.text.hasPrefix("Start Guten Morgen!"))
+    }
+
+    @MainActor
+    func testZoomKeepsTheSamePaperAndAllowsHorizontalScrolling() throws {
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        controls.view = view
+        let surface = EditorSurface(editor: view, controls: controls)
+        surface.frame = CGRect(x: 0, y: 0, width: 660, height: 480)
+        view.text = String(repeating: "Wanderung am Rhein\n", count: 100)
+        view.invalidatePages()
+        surface.layoutIfNeeded()
+        let lines = view.layoutManager.numberOfGlyphs
+        let count = view.sheetCount
+        let width = view.textContainer.size.width
+        let initialHeight = view.bounds.height
+        surface.configure(paper: PageLayout(), zoom: 2)
+        surface.layoutIfNeeded()
+        XCTAssertLessThan(view.bounds.height, initialHeight)
+        XCTAssertGreaterThan(view.contentSize.width, view.bounds.width)
+        XCTAssertEqual(view.textContainer.size.width, width, accuracy: 0.1)
+        XCTAssertEqual(view.sheetCount, count)
+        XCTAssertEqual(view.layoutManager.numberOfGlyphs, lines)
+        surface.configure(paper: PageLayout(), zoom: 0.5)
+        surface.layoutIfNeeded()
+        XCTAssertGreaterThan(view.bounds.height, initialHeight)
+        XCTAssertEqual(view.contentOffset.x, 0, accuracy: 1)
+        surface.configure(paper: PageLayout(), zoom: 1)
+        surface.layoutIfNeeded()
+        XCTAssertEqual(view.bounds.height, initialHeight, accuracy: 1)
+    }
+
+    @MainActor
+    func testSelectingTableOpensItAgainAndSupportsSecondaryMenu() throws {
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        controls.view = view
+        let surface = EditorSurface(editor: view, controls: controls)
+        surface.frame = CGRect(x: 0, y: 0, width: 660, height: 610)
+        try controls.put(.newTable, replacing: nil)
+        view.invalidatePages()
+        surface.layoutIfNeeded()
+        let button = try XCTUnwrap(surface.subviews.compactMap { $0 as? UIButton }.first)
+        XCTAssertEqual(button.accessibilityLabel, "Tabelle bearbeiten")
+        XCTAssertTrue(button.menu?.children.contains { $0.title == "Tabelle bearbeiten" } == true)
+        let center = CGPoint(x: button.frame.midX, y: button.frame.midY)
+        XCTAssertTrue(surface.hitTest(center, with: nil) === button)
+        button.sendActions(for: .primaryActionTriggered)
+        XCTAssertTrue(button.isSelected)
+        button.sendActions(for: .primaryActionTriggered)
+        let draft = try XCTUnwrap(controls.objectDraft)
+        var model = draft.model
+        model.cells?[1][0] = "Köln"
+        try controls.put(model, replacing: draft.target)
+        XCTAssertEqual(controls.objects().count, 1)
+        XCTAssertEqual(controls.objects().first?.model.cells?[1][0], "Köln")
+    }
+
+    @MainActor
+    func testMovingAnImageByParagraphPreservesFormattedTextAndUndo() throws {
+        let controls = EditingControls()
+        let view = TestTextView()
+        controls.view = view
+        let text = NSMutableAttributedString(string: "Fähre 🚢\nHafen\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 21)])
+        // An original solid-color test swatch, created in memory.
+        let swatch = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).image { context in
+            UIColor.blue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 20, height: 10))
+        }
+        let photo = try DocumentObject.photo(XCTUnwrap(swatch.pngData()))
+        text.append(NSAttributedString(attachment: try BlockAttachment(photo)))
+        text.append(NSAttributedString(string: "\nZiel"))
+        view.attributedText = text
+        let target = try XCTUnwrap(controls.objects().first)
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        controls.move(target, to: 0)
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "\u{fffc}\nFähre 🚢\nHafen\nZiel")
+        XCTAssertEqual(controls.objects().first?.model.picture, photo.picture)
+        let font = try XCTUnwrap(view.textStorage.attribute(.font, at: 2, effectiveRange: nil) as? UIFont)
+        XCTAssertTrue(font.fontDescriptor.symbolicTraits.contains(.traitBold))
+        let moved = try XCTUnwrap(controls.selectedObject)
+        view.history.beginUndoGrouping()
+        controls.step(moved, down: true)
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "Fähre 🚢\n\u{fffc}\nHafen\nZiel")
+        controls.undo()
+        controls.undo()
+        XCTAssertEqual(view.text, text.string)
+        XCTAssertEqual(controls.objects().count, 1)
+    }
+}
