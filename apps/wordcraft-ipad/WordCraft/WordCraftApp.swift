@@ -16,6 +16,7 @@ struct DocumentEditor: View {
     let fileURL: URL?
     @StateObject private var editing = EditingControls()
     @State private var statistics = false
+    @State private var previewing = false
     @State private var choosingFile = false
     @State private var exportCopy: DOCXCopy?
     @State private var showingExporter = false
@@ -26,7 +27,7 @@ struct DocumentEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            EditorRibbon(controls: editing, statistics: $statistics)
+            EditorRibbon(controls: editing, statistics: $statistics, previewing: $previewing)
                 .fixedSize(horizontal: false, vertical: true)
             RichEditor(document: $document, controls: editing)
                 .frame(maxWidth: 820)
@@ -47,6 +48,14 @@ struct DocumentEditor: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
+                    Button("PDF", systemImage: "doc.richtext") { previewing = true }
+                        .labelStyle(.titleOnly)
+                        .accessibilityLabel("PDF and print preview")
+                        .help("PDF and print preview")
+                        .keyboardShortcut("p")
+                        .disabled(converting)
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Menu("DOCX") {
                         Button("Import DOCX…", systemImage: "doc.badge.plus") {
                             confirmImport = true
@@ -64,6 +73,9 @@ struct DocumentEditor: View {
                     }
                     .disabled(converting)
                 }
+            }
+            .fullScreenCover(isPresented: $previewing) {
+                PagePreview(source: document, filename: fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft")
             }
             .confirmationDialog("Import DOCX as an editable RTF copy?", isPresented: $confirmImport,
                                 titleVisibility: .visible) {

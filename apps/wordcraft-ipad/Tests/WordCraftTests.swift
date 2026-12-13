@@ -1,4 +1,5 @@
 import SwiftUI
+import PDFKit
 import UIKit
 import XCTest
 @testable import WordCraft
@@ -9,6 +10,78 @@ private final class TestTextView: UITextView {
 }
 
 final class WordCraftTests: XCTestCase {
+    func testSelectableTextAcrossPDFPages() throws {
+        let lines = (1...145).map { "Absatz \($0) am Meer" }
+        let text = NSAttributedString(string: lines.joined(separator: "\n"), attributes: [.font: UIFont.systemFont(ofSize: 15)])
+        let source = RichDocument(text: text)
+        var layout = PageLayout()
+        layout.numbered = false
+        let output = try layout.render(source)
+        let pdf = try XCTUnwrap(PDFDocument(data: output.data))
+        XCTAssertGreaterThan(pdf.pageCount, 1)
+        let extracted = try (0..<pdf.pageCount).map { try XCTUnwrap(pdf.page(at: $0)?.string) }.joined(separator: "\n")
+        XCTAssertEqual(extracted.filter { !$0.isWhitespace }, text.string.filter { !$0.isWhitespace })
+        let first = try XCTUnwrap(pdf.page(at: 0)).bounds(for: .mediaBox)
+        XCTAssertGreaterThan(first.height, first.width)
+        layout.landscape = true
+        layout.paper = .a5
+        layout.marginMM = 25
+        let small = try XCTUnwrap(PDFDocument(data: layout.render(source).data))
+        let rotated = try XCTUnwrap(small.page(at: 0)).bounds(for: .mediaBox)
+        XCTAssertGreaterThan(rotated.width, rotated.height)
+        XCTAssertGreaterThan(small.pageCount, pdf.pageCount)
+        XCTAssertEqual(source.text.string, text.string)
+    }
+
+    func testBlankPageAndOptionalFooter() throws {
+        var layout = PageLayout()
+        let blank = RichDocument()
+        let numbered = try XCTUnwrap(PDFDocument(data: layout.render(blank).data))
+        XCTAssertEqual(numbered.pageCount, 1)
+        XCTAssertTrue(numbered.page(at: 0)?.string?.contains("1") == true)
+        layout.numbered = false
+        let plain = try XCTUnwrap(PDFDocument(data: layout.render(blank).data))
+        XCTAssertEqual(plain.pageCount, numbered.pageCount)
+        XCTAssertTrue((plain.page(at: 0)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    @MainActor
+    func testPreviewDisplaysTheGeneratedDocument() async throws {
+        // Original example for the iPad preview, with a styled heading and German text.
+        let text = NSMutableAttributedString(string: "Ein Tag am Meer\n\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 28)])
+        let body = "Am Samstag nehmen wir den ersten Zug zur Küste. Vom Bahnhof aus gehen wir am Hafen entlang bis zum Leuchtturm.\n\n"
+        text.append(NSAttributedString(string: body, attributes: [.font: UIFont.systemFont(ofSize: 16)]))
+        text.append(NSAttributedString(string: "Was wir mitnehmen\n\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 20)]))
+        text.append(NSAttributedString(string: "Fahrkarten, eine leichte Jacke und ein Fernglas für die Vögel am Deich.",
+                                       attributes: [.font: UIFont.systemFont(ofSize: 16)]))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: PagePreview(source: RichDocument(text: text), filename: "Ausflug"))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(15)
+        while descendant(PDFView.self, in: window)?.currentPage == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let view = try XCTUnwrap(descendant(PDFView.self, in: window))
+        let page = try XCTUnwrap(view.currentPage)
+        XCTAssertTrue(page.string?.contains("Küste") == true)
+        XCTAssertGreaterThan(view.bounds.height, window.bounds.height / 2)
+        let pdf = try XCTUnwrap(view.document?.dataRepresentation())
+        let file = XCTAttachment(data: pdf, uniformTypeIdentifier: "com.adobe.pdf")
+        file.name = "Ausflug.pdf"
+        file.lifetime = .keepAlways
+        add(file)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Druckvorschau"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testCountsAcrossTheSwiftBridge() {
         let counts = document_counts("Grüße 🌍\n東京")
         XCTAssertEqual(counts.words, 3)
@@ -98,10 +171,10 @@ final class WordCraftTests: XCTestCase {
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         let deadline = ContinuousClock.now + .seconds(10)
-        while textView(in: window) == nil && ContinuousClock.now < deadline {
+        while descendant(UITextView.self, in: window) == nil && ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
-        let view = try XCTUnwrap(textView(in: window))
+        let view = try XCTUnwrap(descendant(UITextView.self, in: window))
         XCTAssertTrue(view.isEditable)
         XCTAssertEqual(view.accessibilityLabel, "Dokumenttext")
         XCTAssertEqual(view.text.trimmingCharacters(in: .newlines), text.string)
@@ -127,10 +200,10 @@ final class WordCraftTests: XCTestCase {
     }
 
     @MainActor
-    private func textView(in view: UIView) -> UITextView? {
-        if let text = view as? UITextView { return text }
+    private func descendant<T: UIView>(_ type: T.Type, in view: UIView) -> T? {
+        if let match = view as? T { return match }
         for child in view.subviews {
-            if let text = textView(in: child) { return text }
+            if let match = descendant(type, in: child) { return match }
         }
         return nil
     }

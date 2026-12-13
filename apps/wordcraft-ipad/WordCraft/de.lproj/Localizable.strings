@@ -46,6 +46,27 @@
 "Document" = "Dokument";
 "Done" = "Fertig";
 
+/* Print preview and PDF */
+"PDF" = "PDF";
+"PDF and print preview" = "PDF und Druckvorschau";
+"Print preview" = "Druckvorschau";
+"Paper size" = "Papierformat";
+"Orientation" = "Ausrichtung";
+"Portrait" = "Hochformat";
+"Landscape" = "Querformat";
+"Margins" = "Ränder";
+"Page numbers" = "Seitenzahlen";
+"Page" = "Seite";
+"Pages" = "Seiten";
+"Print" = "Drucken";
+"Save PDF" = "PDF sichern";
+"Preparing pages…" = "Seiten werden erstellt…";
+"Preview unavailable" = "Keine Vorschau verfügbar";
+"Remove embedded objects from a copy before creating a PDF." = "Entferne eingebettete Objekte in einer Kopie des Dokuments, bevor du daraus eine PDF erstellst.";
+"This document exceeds the limit of 1,000 PDF pages." = "Das Dokument überschreitet die Grenze von 1.000 PDF-Seiten.";
+"Text does not fit the page. Try larger paper or narrower margins." = "Der Text passt nicht auf die Seite. Wähle größeres Papier oder schmalere Ränder.";
+"Printing is unavailable. Save the PDF and try again later." = "Drucken ist derzeit nicht möglich. Sichere die PDF und versuche es später erneut.";
+
 /* Import and export */
 "DOCX" = "DOCX";
 "Import DOCX…" = "DOCX importieren…";

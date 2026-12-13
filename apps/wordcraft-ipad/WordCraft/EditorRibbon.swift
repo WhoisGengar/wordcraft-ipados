@@ -17,6 +17,7 @@ private enum RibbonPage: CaseIterable {
 struct EditorRibbon: View {
     @ObservedObject var controls: EditingControls
     @Binding var statistics: Bool
+    @Binding var previewing: Bool
     @State private var page: RibbonPage = .home
     @State private var collapsed = false
     private static let families = UIFont.familyNames.filter { !$0.hasPrefix(".") }.sorted()
@@ -169,6 +170,10 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var layout: some View {
+        Button("Print preview", systemImage: "doc.text.magnifyingglass") { previewing = true }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 8)
+        Divider().frame(height: 28).padding(.horizontal, 6)
         alignments
         Divider().frame(height: 28).padding(.horizontal, 6)
         action("Decrease indent", "decrease.indent") { controls.indent(by: -24) }

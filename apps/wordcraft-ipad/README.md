@@ -53,7 +53,7 @@ Für einen Test auf deinem eigenen iPad verbindest du es mit dem Mac und wählst
 Ausführungsziel. Wähle im App-Ziel **WordCraft** unter **Signing & Capabilities** dein Entwicklungsteam
 aus. Trage unter **Bundle Identifier** eine für dein Team verfügbare App-Kennung ein. Drücke dann **⌘R**.
 
-## Das Menüband in Version 0.2 verwenden
+## Das Menüband in Version 0.3 verwenden
 
 Tippe mit dem Finger oder klicke mit der Maus oder dem Trackpad auf einen Reiter. Du kannst
 während der Arbeit zwischen den Eingabegeräten wechseln. In einem schmalen Fenster wischst du
@@ -63,7 +63,7 @@ die Reiter oder die Befehle seitlich. Mit dem Pfeil rechts blendest du das Menü
 |---|---|
 | Start | Schriftart, Größe, Fett, Kursiv, Unterstreichen, Durchstreichen, Farbe und Ausrichtung wählen |
 | Einfügen | Datum, Uhrzeit, Sonderzeichen und geschützte Leerzeichen einsetzen |
-| Layout | Absätze ausrichten, Einzüge ändern, Zeilenabstand und Abstand nach dem Absatz wählen |
+| Layout | Druckvorschau öffnen, Absätze ausrichten, Einzüge und Abstände ändern |
 | Überprüfen | Suchen, Ersetzen und Wörter zählen |
 
 Markiere zuerst die Wörter, deren Schrift du ändern möchtest. Ohne Auswahl wirkt die Änderung
@@ -75,8 +75,8 @@ Unten links steht die Wortzahl. Tippe darauf, um die Zeichen mit und ohne Leerze
 Wenn du Text markiert hast, siehst du die Werte auch für die Auswahl. WordCraft verwendet dazu
 die Zählfunktionen der PC-Version.
 
-Die iPad-App bietet eine Auswahl der PC-Funktionen. Das Einfügen von Tabellen und Bildern,
-die Druckseitenansicht und die vollständige Bearbeitung komplexer DOCX-Dateien fehlen noch.
+Die iPad-App bietet eine Auswahl der PC-Funktionen. Das Einfügen von Tabellen und Bildern
+und die vollständige Bearbeitung komplexer DOCX-Dateien fehlen noch.
 
 ## Ein Dokument bearbeiten
 
@@ -95,6 +95,25 @@ Mit **Suchen** findest du Textstellen im Dokument.
 | Rückgängig | ⌘Z |
 | Wiederholen | ⇧⌘Z |
 | DOCX-Kopie exportieren | ⇧⌘E |
+| Druckvorschau öffnen | ⌘P |
+| PDF in der Vorschau sichern | ⌘S |
+
+## Seiten prüfen, als PDF sichern und drucken
+
+1. Öffne dein Dokument. Wähle oben **PDF** oder **Layout → Druckvorschau**.
+2. Wähle A4, A5 oder US Letter, Hoch- oder Querformat und die Seitenränder in Millimetern.
+   Du kannst die Seitenzahlen am unteren Rand abschalten. Wische in schmalen Fenstern
+   seitlich über die Einstellungen, um alle Befehle zu sehen.
+3. Blättere durch die Vorschau. Ziehe zwei Finger auseinander, um die Seite zu vergrößern.
+   Unten links steht die Gesamtzahl der Seiten.
+4. Wähle **PDF sichern** und einen Ordner in der App „Dateien“. Mit dem Druckersymbol öffnest
+   du den Druckdialog von iPadOS. Zum Drucken benötigst du einen erreichbaren AirPrint-Drucker.
+5. Über **Fertig** kommst du zurück zum Text. Die Einstellungen gelten für diese Vorschau.
+   Sie ändern weder die RTF-Datei noch deine DOCX-Kopie.
+
+WordCraft verwendet die Schriften und den Textsatz des iPads. Prüfe deshalb Seitenumbrüche
+vor der Ausgabe. Bei eingebetteten Objekten oder über 1.000 Seiten stoppt die PDF-Erstellung.
+Teile lange Dokumente auf oder entferne eingebettete Objekte in einer Kopie.
 
 ## Eine DOCX-Datei bearbeiten
 
@@ -107,7 +126,7 @@ Mit **Suchen** findest du Textstellen im Dokument.
 **Bewahre die ursprüngliche DOCX-Datei auf.** Beim Konvertieren können sich Seitenumbrüche und
 aufwendige Formatierungen ändern. Bilder, eingebettete Objekte, Kommentare und nachverfolgte
 Änderungen können verloren gehen. Die iPad-Version verwendet für die Textdarstellung das Layout
-von iPadOS. Die Seitenansicht der Desktop-Version ist noch nicht integriert.
+von iPadOS. Die Druckvorschau zeigt die PDF-Ausgabe des aktuellen Textes.
 
 ## Die Einrichtung prüfen
 
@@ -127,6 +146,7 @@ Der Test öffnet einen formatierten Beispieltext nach dem Export als DOCX erneut
 Er prüft Absätze, Umlaute, Schriftgrößen, Fettdruck, die deutsche VoiceOver-Beschriftung und die
 Fehlermeldung bei einer beschädigten DOCX-Datei. Weitere Tests prüfen das Zählen von mehrsprachigem
 Text sowie Schriftgrößen, Absatzgrenzen und Rückgängig/Wiederholen bei gemischten Formatierungen.
-Unter **Artifacts → WordCraft-iPad-Test**
-findest du ein Bildschirmfoto des Editors und die Testergebnisse. Die Dateiauswahl, die Installation
+Die PDF-Tests prüfen die Lesereihenfolge über mehrere Seiten, Hoch- und Querformat, leere Seiten,
+Seitenzahlen und die Anzeige des Dokuments. Unter **Artifacts → WordCraft-iPad-Test**
+findest du Bildschirmfotos, eine Beispiel-PDF und die Testergebnisse. Die Dateiauswahl, die Installation
 und das automatische Speichern auf deinem iPad prüfst du mit den Schritten oben.
