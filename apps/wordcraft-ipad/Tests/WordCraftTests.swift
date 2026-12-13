@@ -3,7 +3,58 @@ import UIKit
 import XCTest
 @testable import WordCraft
 
+private final class TestTextView: UITextView {
+    let history = UndoManager()
+    override var undoManager: UndoManager? { history }
+}
+
 final class WordCraftTests: XCTestCase {
+    func testCountsAcrossTheSwiftBridge() {
+        let counts = document_counts("Grüße 🌍\n東京")
+        XCTAssertEqual(counts.words, 3)
+        XCTAssertEqual(counts.characters, 9)
+        XCTAssertEqual(counts.nonspace, 8)
+    }
+
+    @MainActor
+    func testRibbonPreservesSelectionStylesAndUndo() async throws {
+        let controls = EditingControls()
+        let view = TestTextView()
+        view.allowsEditingTextAttributes = true
+        let text = NSMutableAttributedString(string: "🌊 Meer\nLand", attributes: [.font: UIFont.systemFont(ofSize: 16)])
+        let word = (text.string as NSString).range(of: "Meer")
+        let land = (text.string as NSString).range(of: "Land")
+        text.addAttribute(.font, value: UIFont.boldSystemFont(ofSize: 16), range: word)
+        view.attributedText = text
+        controls.view = view
+        let selection = NSRange(location: 0, length: NSMaxRange(word))
+        view.selectedRange = selection
+        let undo = try XCTUnwrap(view.undoManager)
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        controls.setSize(24)
+        undo.endUndoGrouping()
+        func font(_ index: Int) throws -> UIFont {
+            try XCTUnwrap(view.textStorage.attribute(.font, at: index, effectiveRange: nil) as? UIFont)
+        }
+        XCTAssertEqual(view.selectedRange, selection)
+        XCTAssertGreaterThan(try font(word.location).pointSize, try font(land.location).pointSize)
+        XCTAssertTrue(try font(word.location).fontDescriptor.symbolicTraits.contains(.traitBold))
+        XCTAssertFalse(try font(0).fontDescriptor.symbolicTraits.contains(.traitBold))
+        controls.undo()
+        XCTAssertEqual(try font(word.location).pointSize, try font(land.location).pointSize)
+        controls.redo()
+        XCTAssertGreaterThan(try font(0).pointSize, try font(land.location).pointSize)
+        view.selectedRange = word
+        undo.beginUndoGrouping()
+        controls.paragraph { $0.alignment = .center }
+        undo.endUndoGrouping()
+        let first = view.textStorage.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        let last = view.textStorage.attribute(.paragraphStyle, at: land.location, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(first?.alignment, .center)
+        XCTAssertNotEqual(last?.alignment, .center)
+    }
+
     private func temporaryCopy(_ data: Data) throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString).appendingPathExtension("docx")

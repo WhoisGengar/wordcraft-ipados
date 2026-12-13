@@ -7,10 +7,17 @@ final class EditingControls: ObservableObject {
     @Published private(set) var isBold = false
     @Published private(set) var isItalic = false
     @Published private(set) var isUnderlined = false
+    @Published private(set) var isStruck = false
+    @Published private(set) var fontFamily = ""
+    @Published private(set) var fontSize: CGFloat = 17
+    @Published private(set) var alignment: NSTextAlignment = .natural
+    @Published private(set) var selectionLength = 0
 
     func refresh() {
         guard let view else { return }
-        let attributes = view.typingAttributes
+        let selection = view.selectedRange
+        let attributes = selection.length > 0 && selection.location < view.textStorage.length
+            ? view.textStorage.attributes(at: selection.location, effectiveRange: nil) : view.typingAttributes
         let font = (attributes[.font] as? UIFont) ?? view.font
         let traits = font?.fontDescriptor.symbolicTraits ?? []
         let bold = traits.contains(.traitBold)
@@ -19,14 +26,106 @@ final class EditingControls: ObservableObject {
         if isBold != bold { isBold = bold }
         if isItalic != italic { isItalic = italic }
         if isUnderlined != underlined { isUnderlined = underlined }
+        let struck = ((attributes[.strikethroughStyle] as? NSNumber)?.intValue ?? 0) != 0
+        if isStruck != struck { isStruck = struck }
+        let family = font?.familyName ?? ""
+        if fontFamily != family { fontFamily = family }
+        let size = font?.pointSize ?? 17
+        if fontSize != size { fontSize = size }
+        let align = (attributes[.paragraphStyle] as? NSParagraphStyle)?.alignment ?? .natural
+        if alignment != align { alignment = align }
+        if selectionLength != selection.length { selectionLength = selection.length }
     }
 
     func bold() { perform(#selector(UIResponderStandardEditActions.toggleBoldface(_:))) }
     func italic() { perform(#selector(UIResponderStandardEditActions.toggleItalics(_:))) }
     func underline() { perform(#selector(UIResponderStandardEditActions.toggleUnderline(_:))) }
 
-    func find() {
-        view?.findInteraction?.presentFindNavigator(showingReplace: false)
+    func find(replace: Bool = false) {
+        view?.becomeFirstResponder()
+        view?.findInteraction?.presentFindNavigator(showingReplace: replace)
+    }
+
+    func insert(_ string: String) {
+        guard let view, view.isEditable, view.markedTextRange == nil else { return }
+        view.becomeFirstResponder()
+        view.insertText(string)
+    }
+
+    func undo() { view?.undoManager?.undo(); refresh() }
+    func redo() { view?.undoManager?.redo(); refresh() }
+
+    func setSize(_ size: CGFloat) {
+        change(.font) { ($0 as? UIFont ?? .preferredFont(forTextStyle: .body)).withSize(size) }
+    }
+
+    func setFamily(_ family: String) {
+        change(.font) { current in
+            let old = current as? UIFont ?? .preferredFont(forTextStyle: .body)
+            let descriptor = UIFontDescriptor(fontAttributes: [.family: family])
+            let traits = old.fontDescriptor.symbolicTraits.intersection([.traitBold, .traitItalic])
+            return UIFont(descriptor: descriptor.withSymbolicTraits(traits) ?? descriptor, size: old.pointSize)
+        }
+    }
+
+    func strike() {
+        let value = isStruck ? 0 : NSUnderlineStyle.single.rawValue
+        change(.strikethroughStyle) { _ in value }
+    }
+
+    func setColor(_ color: UIColor) { change(.foregroundColor) { _ in color } }
+
+    func paragraph(_ edit: (NSMutableParagraphStyle) -> Void) {
+        change(.paragraphStyle) { old in
+            let style = (old as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            edit(style)
+            return style.copy()
+        }
+    }
+
+    func indent(by delta: CGFloat) {
+        paragraph { style in
+            let newIndent = min(144, max(0, style.headIndent + delta))
+            style.firstLineHeadIndent += newIndent - style.headIndent
+            style.headIndent = newIndent
+        }
+    }
+
+    // Work on UTF-16 ranges, preserving all other attributes in mixed selections.
+    private func change(_ key: NSAttributedString.Key, transform: (Any?) -> Any) {
+        guard let view, view.isEditable, view.markedTextRange == nil else { return }
+        view.becomeFirstResponder()
+        let selection = view.selectedRange
+        guard NSMaxRange(selection) <= view.textStorage.length else { return }
+        let range = key == .paragraphStyle
+            ? (view.textStorage.string as NSString).paragraphRange(for: selection) : selection
+        if range.length == 0 {
+            var attributes = view.typingAttributes
+            attributes[key] = transform(attributes[key])
+            view.typingAttributes = attributes
+            refresh()
+            return
+        }
+        let before = view.textStorage.attributedSubstring(from: range)
+        let formatted = NSMutableAttributedString(attributedString: before)
+        before.enumerateAttribute(key, in: NSRange(location: 0, length: before.length)) { old, run, _ in
+            formatted.addAttribute(key, value: transform(old), range: run)
+        }
+        if !before.isEqual(to: formatted) { apply(formatted, at: range, selection: selection) }
+    }
+
+    private func apply(_ value: NSAttributedString, at range: NSRange, selection: NSRange) {
+        guard let view, NSMaxRange(range) <= view.textStorage.length else { return }
+        let previous = view.textStorage.attributedSubstring(from: range)
+        guard previous.string == value.string else { return }
+        view.undoManager?.registerUndo(withTarget: self) { controls in
+            controls.apply(previous, at: range, selection: selection)
+        }
+        view.textStorage.replaceCharacters(in: range, with: value)
+        view.selectedRange = selection
+        view.delegate?.textViewDidChange?(view)
+        refresh()
     }
 
     private func perform(_ action: Selector) {
@@ -60,6 +159,7 @@ struct RichEditor: UIViewRepresentable {
         }
         view.delegate = context.coordinator
         controls.view = view
+        Task { @MainActor in controls.refresh() }
         return view
     }
 
@@ -73,6 +173,7 @@ struct RichEditor: UIViewRepresentable {
         // Replacing the storage on every keystroke disrupts composition and undo.
         guard view.markedTextRange == nil, !view.attributedText.isEqual(to: document.text) else { return }
         view.attributedText = document.text
+        Task { @MainActor in controls.refresh() }
     }
 
     @MainActor
@@ -87,6 +188,7 @@ struct RichEditor: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             document.wrappedValue = RichDocument(text: textView.attributedText)
+            controls.refresh()
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {

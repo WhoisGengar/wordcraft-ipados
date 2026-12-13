@@ -3,9 +3,25 @@
 
 #[swift_bridge::bridge]
 mod ffi {
+    #[swift_bridge(swift_repr = "struct")]
+    struct DocumentCounts {
+        words: usize,
+        characters: usize,
+        nonspace: usize,
+    }
+
     extern "Rust" {
+        fn document_counts(text: &str) -> DocumentCounts;
         fn docx_to_rtf(input: &[u8]) -> Result<Vec<u8>, String>;
         fn rtf_to_docx(input: &[u8]) -> Result<Vec<u8>, String>;
+    }
+}
+
+fn document_counts(text: &str) -> ffi::DocumentCounts {
+    ffi::DocumentCounts {
+        words: wordcraft_doc::count_words(text),
+        characters: wordcraft_doc::count_chars(text),
+        nonspace: wordcraft_doc::count_chars_no_spaces(text),
     }
 }
 

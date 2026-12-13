@@ -5,6 +5,47 @@
 "Underline" = "Unterstreichen";
 "Find" = "Suchen";
 
+/* Ribbon and document statistics */
+"Home" = "Start";
+"Insert" = "Einfügen";
+"Layout" = "Layout";
+"Review" = "Überprüfen";
+"Undo" = "Rückgängig";
+"Redo" = "Wiederholen";
+"Hide ribbon" = "Menüband ausblenden";
+"Show ribbon" = "Menüband einblenden";
+"System font" = "Systemschrift";
+"Font family" = "Schriftart";
+"Font size" = "Schriftgröße";
+"Strikethrough" = "Durchstreichen";
+"Font color" = "Schriftfarbe";
+"Black" = "Schwarz";
+"Blue" = "Blau";
+"Red" = "Rot";
+"Green" = "Grün";
+"Purple" = "Violett";
+"Align left" = "Linksbündig";
+"Center" = "Zentrieren";
+"Align right" = "Rechtsbündig";
+"Justify" = "Blocksatz";
+"Decrease indent" = "Einzug verkleinern";
+"Increase indent" = "Einzug vergrößern";
+"Line spacing" = "Zeilenabstand";
+"Space after paragraph" = "Abstand nach Absatz";
+"Date" = "Datum";
+"Time" = "Uhrzeit";
+"Symbol" = "Symbol";
+"Nonbreaking space" = "Geschütztes Leerzeichen";
+"Replace" = "Ersetzen";
+"Word count" = "Wörter zählen";
+"Word" = "Wort";
+"Words" = "Wörter";
+"Characters with spaces" = "Zeichen mit Leerzeichen";
+"Characters without spaces" = "Zeichen ohne Leerzeichen";
+"Selection" = "Auswahl";
+"Document" = "Dokument";
+"Done" = "Fertig";
+
 /* Import and export */
 "DOCX" = "DOCX";
 "Import DOCX…" = "DOCX importieren…";

@@ -16,10 +16,10 @@ workspace = true
 craft-docx.workspace = true
 craft-rtf.workspace = true
 swift-bridge = "0.1.59"
+wordcraft-doc.workspace = true
 
 [build-dependencies]
 swift-bridge-build = "0.1.59"
 
 [dev-dependencies]
-wordcraft-doc.workspace = true
 wordcraft-docx.workspace = true

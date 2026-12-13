@@ -53,6 +53,31 @@ Für einen Test auf deinem eigenen iPad verbindest du es mit dem Mac und wählst
 Ausführungsziel. Wähle im App-Ziel **WordCraft** unter **Signing & Capabilities** dein Entwicklungsteam
 aus. Trage unter **Bundle Identifier** eine für dein Team verfügbare App-Kennung ein. Drücke dann **⌘R**.
 
+## Das Menüband in Version 0.2 verwenden
+
+Tippe mit dem Finger oder klicke mit der Maus oder dem Trackpad auf einen Reiter. Du kannst
+während der Arbeit zwischen den Eingabegeräten wechseln. In einem schmalen Fenster wischst du
+die Reiter oder die Befehle seitlich. Mit dem Pfeil rechts blendest du das Menüband ein und aus.
+
+| Reiter | Was du dort machen kannst |
+|---|---|
+| Start | Schriftart, Größe, Fett, Kursiv, Unterstreichen, Durchstreichen, Farbe und Ausrichtung wählen |
+| Einfügen | Datum, Uhrzeit, Sonderzeichen und geschützte Leerzeichen einsetzen |
+| Layout | Absätze ausrichten, Einzüge ändern, Zeilenabstand und Abstand nach dem Absatz wählen |
+| Überprüfen | Suchen, Ersetzen und Wörter zählen |
+
+Markiere zuerst die Wörter, deren Schrift du ändern möchtest. Ohne Auswahl wirkt die Änderung
+auf den Text, den du als Nächstes eingibst. Absatzbefehle wirken auf den ganzen aktuellen Absatz
+oder auf alle markierten Absätze. Die beiden gebogenen Pfeile oben machen Änderungen rückgängig
+oder wiederholen sie.
+
+Unten links steht die Wortzahl. Tippe darauf, um die Zeichen mit und ohne Leerzeichen zu zählen.
+Wenn du Text markiert hast, siehst du die Werte auch für die Auswahl. WordCraft verwendet dazu
+die Zählfunktionen der PC-Version.
+
+Die iPad-App bietet eine Auswahl der PC-Funktionen. Das Einfügen von Tabellen und Bildern,
+die Druckseitenansicht und die vollständige Bearbeitung komplexer DOCX-Dateien fehlen noch.
+
 ## Ein Dokument bearbeiten
 
 Erstelle in der Dokumentübersicht ein leeres RTF-Dokument oder öffne eine vorhandene RTF-Datei.
@@ -65,6 +90,8 @@ Mit **Suchen** findest du Textstellen im Dokument.
 | Kursiv | ⌘I |
 | Unterstreichen | ⌘U |
 | Suchen | ⌘F |
+| Menüband ein- oder ausblenden | ⌥⌘R |
+| Wörter zählen | ⌥⌘W |
 | Rückgängig | ⌘Z |
 | Wiederholen | ⇧⌘Z |
 | DOCX-Kopie exportieren | ⇧⌘E |
@@ -98,6 +125,8 @@ Desktop-Version.
 Im GitHub-Lauf prüft der Auftrag **simulator** die App auf einem simulierten iPad mit iPadOS 27.
 Der Test öffnet einen formatierten Beispieltext nach dem Export als DOCX erneut im Editor.
 Er prüft Absätze, Umlaute, Schriftgrößen, Fettdruck, die deutsche VoiceOver-Beschriftung und die
-Fehlermeldung bei einer beschädigten DOCX-Datei. Unter **Artifacts → WordCraft-iPad-Test**
+Fehlermeldung bei einer beschädigten DOCX-Datei. Weitere Tests prüfen das Zählen von mehrsprachigem
+Text sowie Schriftgrößen, Absatzgrenzen und Rückgängig/Wiederholen bei gemischten Formatierungen.
+Unter **Artifacts → WordCraft-iPad-Test**
 findest du ein Bildschirmfoto des Editors und die Testergebnisse. Die Dateiauswahl, die Installation
 und das automatische Speichern auf deinem iPad prüfst du mit den Schritten oben.

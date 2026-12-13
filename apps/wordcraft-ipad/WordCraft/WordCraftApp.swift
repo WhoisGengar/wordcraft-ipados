@@ -15,6 +15,7 @@ struct DocumentEditor: View {
     @Binding var document: RichDocument
     let fileURL: URL?
     @StateObject private var editing = EditingControls()
+    @State private var statistics = false
     @State private var choosingFile = false
     @State private var exportCopy: DOCXCopy?
     @State private var showingExporter = false
@@ -24,13 +25,17 @@ struct DocumentEditor: View {
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        RichEditor(document: $document, controls: editing)
-            .frame(maxWidth: 820)
-            .background(.white)
-            .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
-            .padding(width == .regular ? 20 : 0)
-            .frame(maxWidth: .infinity)
-            .background(Color(uiColor: .systemGroupedBackground))
+        VStack(spacing: 0) {
+            EditorRibbon(controls: editing, statistics: $statistics)
+            RichEditor(document: $document, controls: editing)
+                .frame(maxWidth: 820)
+                .background(.white)
+                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                .padding(width == .regular ? 20 : 0)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .systemGroupedBackground))
+            EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
+        }
             .disabled(converting)
             .overlay {
                 if converting {
@@ -40,23 +45,6 @@ struct DocumentEditor: View {
                 }
             }
             .toolbar {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Button("Bold", systemImage: "bold") { editing.bold() }
-                        .keyboardShortcut("b")
-                        .accessibilityAddTraits(editing.isBold ? .isSelected : [])
-                        .tint(editing.isBold ? .accentColor : .primary)
-                    Button("Italic", systemImage: "italic") { editing.italic() }
-                        .keyboardShortcut("i")
-                        .accessibilityAddTraits(editing.isItalic ? .isSelected : [])
-                        .tint(editing.isItalic ? .accentColor : .primary)
-                    Button("Underline", systemImage: "underline") { editing.underline() }
-                        .keyboardShortcut("u")
-                        .accessibilityAddTraits(editing.isUnderlined ? .isSelected : [])
-                        .tint(editing.isUnderlined ? .accentColor : .primary)
-                    Spacer()
-                    Button("Find", systemImage: "magnifyingglass") { editing.find() }
-                        .keyboardShortcut("f")
-                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu("DOCX") {
                         Button("Import DOCX…", systemImage: "doc.badge.plus") {

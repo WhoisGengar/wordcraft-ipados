@@ -1,0 +1,280 @@
+import SwiftUI
+import UIKit
+
+private enum RibbonPage: CaseIterable {
+    case home, insert, layout, review
+
+    var title: String {
+        switch self {
+        case .home: return String(localized: "Home")
+        case .insert: return String(localized: "Insert")
+        case .layout: return String(localized: "Layout")
+        case .review: return String(localized: "Review")
+        }
+    }
+}
+
+struct EditorRibbon: View {
+    @ObservedObject var controls: EditingControls
+    @Binding var statistics: Bool
+    @State private var page: RibbonPage = .home
+    @State private var collapsed = false
+    private static let families = UIFont.familyNames.filter { !$0.hasPrefix(".") }.sorted()
+    private static let sizes: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 32, 36, 40, 48, 56, 64, 72, 96]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) {
+                        ForEach(RibbonPage.allCases, id: \.self) { item in
+                            let active = item == page && !collapsed
+                            Button {
+                                page = item
+                                collapsed = false
+                            } label: {
+                                Text(verbatim: item.title)
+                                    .font(.subheadline.weight(active ? .bold : .medium))
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) {
+                                        if active { Capsule().fill(.tint).frame(height: 3).padding(.horizontal, 10) }
+                                    }
+                            }
+                            .accessibilityAddTraits(active ? .isSelected : [])
+                            .hoverEffect(.highlight)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                action("Undo", "arrow.uturn.backward") { controls.undo() }
+                action("Redo", "arrow.uturn.forward") { controls.redo() }
+                action(collapsed ? "Show ribbon" : "Hide ribbon", collapsed ? "chevron.down" : "chevron.up") {
+                    collapsed.toggle()
+                }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+            }
+            .padding(.horizontal, 6)
+            if !collapsed {
+                Divider()
+                ScrollView(.horizontal) {
+                    HStack(spacing: 2) {
+                        switch page {
+                        case .home: home
+                        case .insert: insert
+                        case .layout: layout
+                        case .review: review
+                        }
+                    }
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                }
+                .id(page)
+                .background(Color(uiColor: .systemBackground))
+            }
+            Divider()
+        }
+        .buttonStyle(.plain)
+        .background(Color(uiColor: .secondarySystemGroupedBackground))
+    }
+
+    private func action(_ label: LocalizedStringKey, _ symbol: String, selected: Bool = false,
+                        _ perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .frame(minWidth: 44, minHeight: 44)
+                .background(selected ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .bottom) {
+                    if selected { Capsule().fill(.tint).frame(width: 20, height: 3) }
+                }
+                .contentShape(Rectangle())
+        }
+        .hoverEffect(.highlight)
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(Text(label))
+    }
+
+    private func field(_ value: String, label: LocalizedStringKey, width: CGFloat) -> some View {
+        HStack {
+            Text(verbatim: value).lineLimit(1)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.down").font(.caption2)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 9)
+        .frame(width: width, height: 36)
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(.secondary.opacity(0.45)))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(verbatim: value))
+    }
+
+    @ViewBuilder private var home: some View {
+        Menu {
+            ForEach(Self.families, id: \.self) { family in
+                Button(family) { controls.setFamily(family) }
+            }
+        } label: {
+            let name = controls.fontFamily
+            field(name.isEmpty || name.hasPrefix(".") ? String(localized: "System font") : name,
+                  label: "Font family", width: 144)
+        }
+        Menu {
+            ForEach(Self.sizes, id: \.self) { size in
+                Button(String(Int(size)) + " pt") { controls.setSize(size) }
+            }
+        } label: {
+            field(String(Int(controls.fontSize.rounded())), label: "Font size", width: 64)
+        }
+        Divider().padding(.horizontal, 6)
+        action("Bold", "bold", selected: controls.isBold) { controls.bold() }.keyboardShortcut("b")
+        action("Italic", "italic", selected: controls.isItalic) { controls.italic() }.keyboardShortcut("i")
+        action("Underline", "underline", selected: controls.isUnderlined) { controls.underline() }.keyboardShortcut("u")
+        action("Strikethrough", "strikethrough", selected: controls.isStruck) { controls.strike() }
+        Menu {
+            Button("Black") { controls.setColor(.black) }
+            Button("Blue") { controls.setColor(UIColor(red: 0.06, green: 0.26, blue: 0.68, alpha: 1)) }
+            Button("Red") { controls.setColor(UIColor(red: 0.70, green: 0.09, blue: 0.15, alpha: 1)) }
+            Button("Green") { controls.setColor(UIColor(red: 0.04, green: 0.39, blue: 0.22, alpha: 1)) }
+            Button("Purple") { controls.setColor(UIColor(red: 0.42, green: 0.15, blue: 0.64, alpha: 1)) }
+        } label: {
+            Label("Font color", systemImage: "paintpalette").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
+        .help("Font color")
+        Divider().padding(.horizontal, 6)
+        alignments
+    }
+
+    @ViewBuilder private var alignments: some View {
+        action("Align left", "text.alignleft", selected: controls.alignment == .left) {
+            controls.paragraph { $0.alignment = .left }
+        }
+        action("Center", "text.aligncenter", selected: controls.alignment == .center) {
+            controls.paragraph { $0.alignment = .center }
+        }
+        action("Align right", "text.alignright", selected: controls.alignment == .right) {
+            controls.paragraph { $0.alignment = .right }
+        }
+        action("Justify", "text.justify", selected: controls.alignment == .justified) {
+            controls.paragraph { $0.alignment = .justified }
+        }
+    }
+
+    @ViewBuilder private var layout: some View {
+        alignments
+        Divider().padding(.horizontal, 6)
+        action("Decrease indent", "decrease.indent") { controls.indent(by: -24) }
+        action("Increase indent", "increase.indent") { controls.indent(by: 24) }
+        Menu {
+            ForEach([1.0, 1.15, 1.5, 2.0], id: \.self) { factor in
+                Button(factor.formatted(.number.locale(Locale(identifier: "de_DE")))) {
+                    controls.paragraph { $0.lineHeightMultiple = CGFloat(factor) }
+                }
+            }
+        } label: { Label("Line spacing", systemImage: "arrow.up.and.down.text.horizontal") }
+        .padding(.horizontal, 10)
+        Menu {
+            ForEach([0, 4, 6, 8, 12, 18, 24], id: \.self) { space in
+                Button(String(space) + " pt") { controls.paragraph { $0.paragraphSpacing = CGFloat(space) } }
+            }
+        } label: { Label("Space after paragraph", systemImage: "paragraphsign") }
+        .padding(.horizontal, 10)
+    }
+
+    @ViewBuilder private var insert: some View {
+        HStack(spacing: 22) {
+            Button("Date", systemImage: "calendar") { insertDate(date: .long, time: .none) }
+            Button("Time", systemImage: "clock") { insertDate(date: .none, time: .short) }
+            Menu {
+                ForEach(["„", "“", "‚", "‘", "»", "«", "–", "—", "…", "€", "§", "©", "°", "±", "→"], id: \.self) { symbol in
+                    Button(symbol) { controls.insert(symbol) }
+                }
+            } label: { Label("Symbol", systemImage: "character") }
+            Button("Nonbreaking space", systemImage: "space") { controls.insert("\u{00a0}") }
+        }
+    }
+
+    private func insertDate(date: DateFormatter.Style, time: DateFormatter.Style) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "de_DE")
+        formatter.dateStyle = date
+        formatter.timeStyle = time
+        controls.insert(formatter.string(from: Date()))
+    }
+
+    @ViewBuilder private var review: some View {
+        HStack(spacing: 22) {
+            Button("Find", systemImage: "magnifyingglass") { controls.find() }
+            Button("Replace", systemImage: "arrow.left.arrow.right") { controls.find(replace: true) }
+            Button("Word count", systemImage: "number") { statistics = true }
+        }
+    }
+}
+
+struct EditorStatus: View {
+    let text: String
+    @ObservedObject var controls: EditingControls
+    @Binding var statistics: Bool
+    @State private var longTextCounts: DocumentCounts?
+    private var needsBackgroundCount: Bool { text.utf8.count > 4096 }
+
+    var body: some View {
+        let counts = needsBackgroundCount ? longTextCounts : document_counts(text)
+        HStack {
+            Button { statistics = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "text.alignleft")
+                    if let counts {
+                        Text(verbatim: String(counts.words))
+                        Text(verbatim: counts.words == 1 ? String(localized: "Word") : String(localized: "Words"))
+                    } else {
+                        Text("Word count")
+                    }
+                }
+                .frame(minHeight: 44)
+            }
+            .keyboardShortcut("w", modifiers: [.command, .option])
+            Spacer()
+            Button("Find", systemImage: "magnifyingglass") { controls.find() }
+                .keyboardShortcut("f")
+                .frame(minHeight: 44)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 18)
+        .background(.bar)
+        .task(id: text) {
+            // Avoid counting the full document on the UI thread after every keystroke.
+            guard needsBackgroundCount else { longTextCounts = nil; return }
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            let snapshot = text
+            let value = await Task.detached(priority: .utility) { document_counts(snapshot) }.value
+            if !Task.isCancelled { longTextCounts = value }
+        }
+        .sheet(isPresented: $statistics) {
+            NavigationStack {
+                List {
+                    Section("Document") { details(document_counts(text)) }
+                    if let view = controls.view, controls.selectionLength > 0,
+                       let range = view.selectedTextRange, let selected = view.text(in: range) {
+                        Section("Selection") { details(document_counts(selected)) }
+                    }
+                }
+                .navigationTitle("Word count")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { statistics = false } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private func details(_ value: DocumentCounts) -> some View {
+        LabeledContent("Words", value: String(value.words))
+        LabeledContent("Characters with spaces", value: String(value.characters))
+        LabeledContent("Characters without spaces", value: String(value.nonspace))
+    }
+}
