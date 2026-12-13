@@ -1,4 +1,5 @@
 import UIKit
+import CryptoKit
 
 enum ArchiveError: Error { case object, size, comment }
 
@@ -60,7 +61,11 @@ struct ObjectArchive: Codable {
         return RichDocument(text: text, layout: archive.layout)
     }
 
-    static func write(_ source: RichDocument, exchange: Bool = false) throws -> Data {
+    static func write(_ source: RichDocument, exchange: Bool = false, snapshot: Bool = false) throws -> Data {
+        // The same snapshot must not rotate the recovery history. Use a
+        // content-derived namespace for placeholders in local backups only.
+        let stem: String? = snapshot ? SHA256.hash(data: Data(source.text.string.utf8))
+            .prefix(16).map { String(format: "%02x", $0) }.joined() : nil
         var archive = ObjectArchive(layout: source.layout)
         let text = NSMutableAttributedString(attributedString: source.text)
         var replacements: [(NSRange, String)] = []
@@ -86,7 +91,11 @@ struct ObjectArchive: Codable {
                     item.picture = bytes
                     item.aspect = photo.size.height / photo.size.width
                 }
-                item.token = "WC" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+                if let stem {
+                    item.token = "WC" + stem + String(format: "%03d", archive.items.count)
+                } else {
+                    item.token = "WC" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+                }
                 archive.items.append(item)
                 replacements.append((NSRange(location: index, length: 1), item.token))
             }
@@ -99,7 +108,7 @@ struct ObjectArchive: Codable {
             let next = raw.range(of: PageBreak.separator, options: .literal,
                                  range: NSRange(location: position, length: raw.length - position))
             guard next.location != NSNotFound else { break }
-            let token = archive.pageToken ?? "WCPage" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            let token = archive.pageToken ?? "WCPage" + (stem ?? UUID().uuidString.replacingOccurrences(of: "-", with: ""))
             archive.pageToken = token
             replacements.append((next, token))
             position = NSMaxRange(next)
@@ -138,7 +147,9 @@ struct ObjectArchive: Codable {
         var body = try text.data(from: NSRange(location: 0, length: text.length),
                                  documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
         guard let last = body.lastIndex(of: 125) else { throw CocoaError(.fileWriteUnknown) }
-        let encoded = try JSONEncoder().encode(archive).base64EncodedData()
+        let encoder = JSONEncoder()
+        if snapshot { encoder.outputFormatting = .sortedKeys }
+        let encoded = try encoder.encode(archive).base64EncodedData()
         guard encoded.count <= limit else { throw ArchiveError.size }
         // An intentional trailing line feed means the final paragraph is
         // empty. Give that paragraph its own terminator in the DOCX bridge.

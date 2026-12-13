@@ -1683,6 +1683,29 @@ extension WordCraftTests {
     }
 
     @MainActor
+    func testRecoveryDeduplicatesTablesAndBreaksButKeepsLayoutChanges() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = RecoveryStore(folder: folder)
+        let file = folder.appendingPathComponent("Tabelle.rtf")
+        let table = DocumentObject(cells: [["Ziel", "Zeit"], ["Köln", "12 Uhr"]])
+        let text = NSMutableAttributedString(string: "Titel" + PageBreak.separator)
+        text.append(NSAttributedString(attachment: try BlockAttachment(table)))
+        for margin in [10, 15, 20, 20, 15] {
+            var paper = PageLayout()
+            paper.marginMM = margin
+            try await store.save(RichDocument(text: text, layout: paper), file: file)
+        }
+        for (index, margin) in [15, 20, 10].enumerated() {
+            let copy = try await store.read(file, version: index)
+            XCTAssertEqual(copy.layout.marginMM, margin)
+            XCTAssertEqual(copy.text.string, text.string)
+            let block = copy.text.attribute(.attachment, at: text.length - 1, effectiveRange: nil) as? BlockAttachment
+            XCTAssertEqual(block?.model.cells, table.cells)
+        }
+        try await store.clear()
+    }
+
+    @MainActor
     func testGermanWriterPanels() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

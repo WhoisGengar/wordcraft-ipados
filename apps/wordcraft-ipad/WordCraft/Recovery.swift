@@ -17,7 +17,7 @@ actor RecoveryStore {
 
     func save(_ source: RichDocument, file: URL) throws {
         guard source.text.length > 0 else { return }
-        let bytes = try source.rtf()
+        let bytes = try ObjectArchive.write(source, snapshot: true)
         try Task.checkCancellation()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var location = folder
@@ -25,12 +25,17 @@ actor RecoveryStore {
         flags.isExcludedFromBackup = true
         try location.setResourceValues(flags)
         if let latest = try? Data(contentsOf: destination(file)), latest == bytes { return }
-        for version in [2,1] {
-            let from = destination(file, version: version - 1)
-            if FileManager.default.fileExists(atPath: from.path) {
-                try Data(contentsOf: from).write(to: destination(file, version: version),
-                                               options: [.atomic, .completeFileProtection])
+        // Returning to the previous version should keep the oldest distinct copy.
+        let previous = destination(file, version: 1)
+        if FileManager.default.fileExists(atPath: previous.path) {
+            let data = try Data(contentsOf: previous)
+            if data != bytes {
+                try data.write(to: destination(file, version: 2), options: [.atomic, .completeFileProtection])
             }
+        }
+        let current = destination(file)
+        if FileManager.default.fileExists(atPath: current.path) {
+            try Data(contentsOf: current).write(to: previous, options: [.atomic, .completeFileProtection])
         }
         try bytes.write(to: destination(file), options: [.atomic, .completeFileProtection])
     }

@@ -219,6 +219,7 @@ struct ListLibrary: View {
     let controls: EditingControls
     @State var tab: Int
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSize
     @AppStorage("wordcraft.lists.recent") private var saved = Data()
     @State private var document: [ListPattern] = []
     @State private var previous: ListStamp?
@@ -250,7 +251,8 @@ struct ListLibrary: View {
     }
 
     private func grid(_ choices: [ListPattern]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92))], spacing: 10) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: horizontalSize == .compact ? 2 : 4)
+        return LazyVGrid(columns: columns, spacing: 10) {
             ForEach(choices, id: \.self) { pattern in
                 Button { use(pattern) } label: {
                     VStack(alignment: .leading, spacing: 6) {
