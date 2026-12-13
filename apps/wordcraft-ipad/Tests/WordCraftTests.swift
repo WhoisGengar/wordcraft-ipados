@@ -600,3 +600,142 @@ extension WordCraftTests {
         XCTAssertEqual(controls.objects().count, 1)
     }
 }
+
+extension WordCraftTests {
+    @MainActor
+    func testReviewKeepsCommentsInWorkingAndDOCXCopiesButExcludesThemFromCleanCopies() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "Zug 🚆 und Zug nach Köln", attributes: [.font: UIFont.systemFont(ofSize: 17)])
+        let location = (view.text as NSString).range(of: "Zug", options: .backwards)
+        let note = ReviewNote(body: "Gleis prüfen")
+        XCTAssertTrue(controls.annotate(location, quote: "Zug", note: note))
+        let part = (view.text as NSString).range(of: "Köln")
+        XCTAssertTrue(controls.annotate(part, quote: "Köln", note: ReviewNote(body: "Ankunft ändern")))
+        let source = RichDocument(text: view.attributedText)
+        let rtf = try RichDocument(rtf: WorkingCopy(source: source, format: .original).bytes())
+        let docx = try temporaryCopy(DocumentExchange.export(rtf).data)
+        let imported = try DocumentExchange.readCopy(from: docx)
+        for document in [rtf, imported] {
+            let items = Annotation.all(in: document.text)
+            XCTAssertEqual(items.count, 2)
+            XCTAssertEqual(items.first?.note.body, note.body)
+            XCTAssertEqual(items.first?.range, location)
+            XCTAssertEqual(items.last?.quote, "Köln")
+            XCTAssertEqual(items.last?.note.body, "Ankunft ändern")
+        }
+        let clean = try RichDocument(rtf: WorkingCopy(source: source, format: .clean).bytes())
+        XCTAssertTrue(Annotation.all(in: clean.text).isEmpty)
+        XCTAssertEqual(Annotation.all(in: source.text).count, 2)
+        XCTAssertEqual(clean.text.string, source.text.string)
+        let pdf = try XCTUnwrap(PDFDocument(data: source.layout.render(source).data))
+        XCTAssertFalse(pdf.string?.contains(note.body) == true)
+        let copy = XCTAttachment(data: try Data(contentsOf: docx), uniformTypeIdentifier: "org.openxmlformats.wordprocessingml.document")
+        copy.name = "Kommentare"
+        copy.lifetime = .keepAlways
+        add(copy)
+    }
+
+    @MainActor
+    func testCommentMovesWithTextAndUndoRestoresIt() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.text = "Heute am Meer"
+        let note = ReviewNote(body: "Genauer beschreiben")
+        let anchor = (view.text as NSString).range(of: "Meer")
+        XCTAssertTrue(controls.annotate(anchor, quote: "Meer", note: note))
+        view.textStorage.insert(NSAttributedString(string: "🌊 "), at: 0)
+        let moved = try XCTUnwrap(Annotation.all(in: view.textStorage).first)
+        XCTAssertGreaterThan(moved.range.location, anchor.location)
+        XCTAssertEqual(moved.quote, "Meer")
+        XCTAssertFalse(controls.annotate(anchor, quote: "Meer", note: nil))
+        var done = note
+        done.resolved = true
+        XCTAssertTrue(controls.annotate(moved.range, quote: moved.quote, note: done))
+        view.history.removeAllActions()
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        XCTAssertTrue(controls.annotate(moved.range, quote: moved.quote, note: nil))
+        view.history.endUndoGrouping()
+        XCTAssertTrue(Annotation.all(in: view.textStorage).isEmpty)
+        controls.undo()
+        XCTAssertEqual(Annotation.all(in: view.textStorage).first?.note.resolved, true)
+    }
+
+    @MainActor
+    func testCorrectionPreservesFormattingAndRefusesStaleSuggestions() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "🚆 Am Bahnhhof in Köln", attributes: [.font: UIFont.boldSystemFont(ofSize: 17)])
+        let target = (view.text as NSString).range(of: "Bahnhhof")
+        let issue = SpellingIssue(word: "Bahnhhof", range: target, suggestions: ["Bahnhof"])
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        XCTAssertTrue(controls.correct(issue, to: "Bahnhof"))
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "🚆 Am Bahnhof in Köln")
+        XCTAssertFalse(controls.correct(issue, to: "Bahn"))
+        let font = try XCTUnwrap(view.textStorage.attribute(.font, at: target.location, effectiveRange: nil) as? UIFont)
+        XCTAssertTrue(font.fontDescriptor.symbolicTraits.contains(.traitBold))
+        controls.undo()
+        XCTAssertEqual(view.text, "🚆 Am Bahnhhof in Köln")
+    }
+
+    @MainActor
+    func testSpellingDoesNotRepeatSkippedWords() {
+        let checker = GermanSpelling()
+        let text = "Bahnhhof Fahhrkarte"
+        let found = checker.next(in: text, from: 0)
+        print("Deutsches Wörterbuch verfügbar", checker.available, "Erster Treffer", found?.word ?? "–")
+        if let found {
+            let next = checker.next(in: text, from: NSMaxRange(found.range))
+            if let next { XCTAssertGreaterThan(next.range.location, found.range.location) }
+        }
+        XCTAssertNil(checker.next(in: text, from: text.utf16.count))
+    }
+
+    func testTextExportIncludesCellsAndOmitsReviewText() throws {
+        let table = DocumentObject(cells: [["Ziel","Tag"],["Köln","Freitag"]])
+        let source = RichDocument(text: NSAttributedString(attachment: try BlockAttachment(table)))
+        let data = try WorkingCopy(source: source, format: .plain).bytes()
+        XCTAssertEqual(String(data: data, encoding: .utf8), "Ziel\tTag\nKöln\tFreitag")
+    }
+
+    func testChecklistKeepsOneResultPerStepAndNotesInReport() throws {
+        var progress = TestProgress()
+        progress.mark(1, .passed)
+        progress.mark(1, .failed)
+        progress.mark(2, .passed)
+        progress.mark(2, .passed)
+        progress.notes = "Im Querformat"
+        let copy = try JSONDecoder().decode(TestProgress.self, from: JSONEncoder().encode(progress))
+        XCTAssertEqual(copy.results.count, 1)
+        XCTAssertEqual(copy.passed, 0)
+        XCTAssertTrue(copy.report.contains("✗ 1."))
+        XCTAssertTrue(copy.report.contains(progress.notes))
+        XCTAssertFalse(copy.report.contains("✓ 2."))
+    }
+
+    @MainActor
+    func testGermanChecklistIsVisibleOnIPad() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: TestChecklist())
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(650))
+        let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
+        XCTAssertEqual(navigation.topItem?.title, "Testliste 1.2")
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Testliste"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

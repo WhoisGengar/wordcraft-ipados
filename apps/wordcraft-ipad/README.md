@@ -214,3 +214,26 @@ Seitenzahlen und die Anzeige des Dokuments. Der Editor-Test vergleicht den Seite
 PDF, prüft die Seitenränder und löscht über mehrere Blätter hinweg. Unter **Artifacts → WordCraft-iPad-Test**
 findest du Bildschirmfotos, eine Beispiel-PDF und die Testergebnisse. Die Dateiauswahl, die Installation
 und das automatische Speichern auf deinem iPad prüfst du mit den Schritten oben.
+
+## WordCraft 1.2 testen
+
+Sichere deine Dateien, lasse 0.8.1 installiert und wähle in AltStore mit demselben Apple
+Account die neue IPA. Öffne in WordCraft ein Dokument und dann **Datei → Testliste 1.2**.
+Der Teststand und deine Notizen bleiben auf dem iPad gespeichert. Tippe auf das Häkchen
+oder Kreuz eines Schritts und erneut darauf, um die Markierung aufzuheben. Mit
+**Bericht kopieren** kannst du deine Rückmeldung als Text einfügen. Die App sendet nichts.
+
+- **Überprüfen → Rechtschreibung** prüft den Haupttext mit dem deutschen Wörterbuch von
+  iPadOS. Bei Bedarf füge die deutsche Tastatur hinzu. Du kannst einen Vorschlag wählen,
+  selbst korrigieren oder den Treffer einmal überspringen.
+- **Überprüfen → Neuer Kommentar** kommentiert eine markierte Textstelle innerhalb eines
+  Absatzes. Lasse Bilder, Tabellen und schon kommentierte Wörter aus. Offene Stellen sind
+  hellblau. Unter **Kommentare** kannst du zum Zitat springen, bearbeiten, erledigen, wieder
+  öffnen oder löschen. Einfachen Kommentaren im Haupttext folgt die App beim DOCX-Austausch.
+  Überlappungen, Antworten, Kommentare über Absatzgrenzen und Zellkommentare können verloren
+  gehen. Bewahre komplexe Originaldateien auf.
+- **Datei → Dokumentinfo** zeigt den Dateinamen, den Ordner und die Zählungen zum Dokument.
+  Unter **Kopie sichern** kannst du einen neuen Namen und Ordner wählen. RTF-Kopien behalten
+  die Notizen. Wähle **RTF ohne Kommentare** oder PDF zum Teilen ohne Kommentare. Öffne eine
+  Arbeitsdatei mit Kommentaren nur in WordCraft für iPad ab 1.2, damit diese erhalten bleiben.
+  Eine TXT-Kopie enthält den Text, Zellwerte und Bildbeschreibungen ohne Formatierungen.

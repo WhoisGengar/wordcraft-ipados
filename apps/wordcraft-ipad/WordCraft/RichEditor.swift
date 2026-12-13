@@ -4,6 +4,16 @@ import UIKit
 @MainActor
 final class EditingControls: ObservableObject {
     weak var view: UITextView?
+    @Published var panel: EditorPanel?
+    @Published var noteCount = 0
+    @Published var copyFormat: CopyFormat?
+    var commentSelection = NSRange(location: 0, length: 0)
+
+    func newComment() {
+        commentSelection = view?.selectedRange ?? NSRange(location: 0, length: 0)
+        panel = .compose
+    }
+
     @Published var paged = true
     @Published var objectDraft: Draft?
     @Published var selectedObject: ObjectTarget?
@@ -253,7 +263,7 @@ struct RichEditor: UIViewRepresentable {
         }
         view.delegate = context.coordinator
         controls.view = view
-        Task { @MainActor in controls.refresh() }
+        Task { @MainActor in controls.refresh(); controls.refreshNotes() }
         context.coordinator.displayed = document.text
         return EditorSurface(editor: view, controls: controls)
     }
@@ -269,7 +279,7 @@ struct RichEditor: UIViewRepresentable {
         guard !view.attributedText.isEqual(to: document.text) else { return }
         view.attributedText = document.text
         view.invalidatePages()
-        Task { @MainActor in controls.refresh() }
+        Task { @MainActor in controls.refresh(); controls.refreshNotes() }
     }
 
     @MainActor
@@ -294,6 +304,7 @@ struct RichEditor: UIViewRepresentable {
             let snapshot = RichDocument(text: textView.attributedText, layout: controls.layout)
             displayed = snapshot.text
             document.wrappedValue = snapshot
+            controls.refreshNotes()
             controls.refresh()
         }
 

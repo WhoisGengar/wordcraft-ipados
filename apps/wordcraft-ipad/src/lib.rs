@@ -2,6 +2,7 @@
 //! conversion so the Rust side never needs access to a file provider's URL.
 
 mod objects;
+mod review;
 
 #[swift_bridge::bridge]
 mod ffi {

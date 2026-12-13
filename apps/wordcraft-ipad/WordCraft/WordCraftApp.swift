@@ -19,6 +19,8 @@ struct DocumentEditor: View {
     @State private var previewing = false
     @State private var choosingFile = false
     @State private var exportCopy: DOCXCopy?
+    @State private var workingCopy: WorkingCopy?
+    @State private var savingCopy = false
     @State private var showingExporter = false
     @State private var converting = false
     @State private var failure: String?
@@ -76,11 +78,33 @@ struct DocumentEditor: View {
                             }
                         }
                         .keyboardShortcut("e", modifiers: [.command, .shift])
+                        if editing.noteCount > 0 { Text("DOCX includes comments, even resolved ones.") }
                         Text("Use DOCX or PDF to share tables and pictures.")
                         Text("Import into a blank document. Complex layouts and embedded objects may change.")
                     }
                     .disabled(converting)
                 }
+            }
+            .sheet(item: $editing.panel) { panel in
+                switch panel {
+                case .spelling: SpellingPanel(controls: editing)
+                case .comments, .compose: CommentsPanel(controls: editing, compose: panel == .compose)
+                case .info: DocumentInfo(source: document, fileURL: fileURL, controls: editing)
+                case .checklist: TestChecklist()
+                }
+            }
+            .onChange(of: editing.copyFormat) { _, value in
+                guard let value else { return }
+                workingCopy = WorkingCopy(source: document, format: value)
+                savingCopy = true
+                editing.copyFormat = nil
+            }
+            .fileExporter(isPresented: $savingCopy, document: workingCopy,
+                          contentType: workingCopy?.format == .plain ? .plainText : .rtf,
+                          defaultFilename: (fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft")
+                            + (workingCopy?.format.suffix ?? "")) { result in
+                workingCopy = nil
+                if case .failure(let error) = result { failure = DocumentExchange.message(for: error) }
             }
             .sheet(item: $editing.objectDraft) { draft in
                 ObjectEditor(controls: editing, target: draft.target, model: draft.model)

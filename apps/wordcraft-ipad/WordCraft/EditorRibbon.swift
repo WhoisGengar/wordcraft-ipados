@@ -2,10 +2,11 @@ import SwiftUI
 import UIKit
 
 private enum RibbonPage: CaseIterable {
-    case home, insert, layout, review, view
+    case file, home, insert, layout, review, view
 
     var title: String {
         switch self {
+        case .file: return String(localized: "File")
         case .home: return String(localized: "Home")
         case .insert: return String(localized: "Insert")
         case .layout: return String(localized: "Layout")
@@ -36,9 +37,18 @@ struct EditorRibbon: View {
                                 page = item
                                 collapsed = false
                             } label: {
-                                Text(verbatim: item.title)
+                                HStack(spacing: 5) {
+                                    if item == .file { Image(systemName: "folder") }
+                                    Text(verbatim: item.title)
+                                    if item == .review && controls.noteCount > 0 {
+                                        Text(verbatim: String(controls.noteCount))
+                                            .font(.caption.bold()).monospacedDigit()
+                                            .padding(.horizontal, 6).padding(.vertical, 1)
+                                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                                    }
+                                }
                                     .font(.subheadline.weight(active ? .bold : .medium))
-                                    .foregroundStyle(active ? Color.accentColor : Color.primary)
+                                    .foregroundStyle(active || item == .file ? Color.accentColor : Color.primary)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
@@ -70,6 +80,7 @@ struct EditorRibbon: View {
                             objectActions(target)
                         } else {
                             switch page {
+                            case .file: files
                             case .home: home
                             case .insert: insert
                             case .layout: layout
@@ -317,7 +328,47 @@ struct EditorRibbon: View {
         controls.insert(formatter.string(from: Date()))
     }
 
+    @ViewBuilder private var files: some View {
+        group("Document") {
+            Button("Document details", systemImage: "info.circle") { controls.panel = .info }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+            Menu {
+                Button("RTF copy", systemImage: "doc.on.doc") { controls.copyFormat = .original }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("RTF without comments", systemImage: "doc.badge.minus") { controls.copyFormat = .clean }
+                Button("Plain text (TXT)", systemImage: "doc.plaintext") { controls.copyFormat = .plain }
+                Text("Choose a new name. The current document stays open.")
+            } label: { Label("Save a copy", systemImage: "square.and.arrow.down") }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+        }
+        Divider().frame(height: 52)
+        group("Output") {
+            Button("Print preview", systemImage: "printer") { previewing = true }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+        }
+        Divider().frame(height: 52)
+        group("WordCraft") {
+            Button("Test checklist 1.2", systemImage: "checklist") { controls.panel = .checklist }
+                .foregroundStyle(Color.accentColor).fontWeight(.semibold)
+                .padding(.horizontal, 8).frame(minHeight: 44)
+        }
+    }
+
     @ViewBuilder private var review: some View {
+        group("Language") {
+            Button("Spelling", systemImage: "textformat.abc") { controls.panel = .spelling }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+                .keyboardShortcut("l", modifiers: [.command, .option])
+        }
+        Divider().frame(height: 52)
+        group("Comments") {
+            Button("New comment", systemImage: "plus.bubble") { controls.newComment() }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+                .keyboardShortcut("m", modifiers: [.command, .option])
+            Button("Comments", systemImage: "bubble.left.and.bubble.right") { controls.panel = .comments }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+        }
+        Divider().frame(height: 52)
         HStack(spacing: 22) {
             Button("Find", systemImage: "magnifyingglass") { controls.find() }
             Button("Replace", systemImage: "arrow.left.arrow.right") { controls.find(replace: true) }

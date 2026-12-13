@@ -37,6 +37,8 @@ struct Item {
 pub(super) struct Archive {
     layout: Layout,
     items: Vec<Item>,
+    #[serde(default)]
+    notes: Vec<crate::review::Note>,
 }
 
 pub(super) fn separate(input: &[u8]) -> Result<(Vec<u8>, Option<Archive>), String> {
@@ -145,6 +147,7 @@ impl Archive {
         s.footer = margin / 2.;
         s.headers.default = header;
         s.footers.default = footer;
+        crate::review::restore(doc, self.notes)?;
         if self.items.is_empty() {
             return Ok(());
         }
@@ -268,9 +271,10 @@ pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
         *block = para_block(Paragraph::with_text(&item.token, Default::default()));
         items.push(item);
     }
+    let notes = crate::review::extract(&mut doc)?;
     let mut rtf = craft_rtf::doc::export(&doc).into_bytes();
     let at = rtf.iter().rposition(|&c| c == b'}').ok_or(INVALID)?;
-    let json = serde_json::to_vec(&Archive { layout, items }).map_err(|_| INVALID)?;
+    let json = serde_json::to_vec(&Archive { layout, items, notes }).map_err(|_| INVALID)?;
     let encoded = STANDARD.encode(json);
     if encoded.len() > LIMIT {
         return Err(INVALID.into());

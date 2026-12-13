@@ -60,6 +60,7 @@ struct DOCXCopy: FileDocument {
 enum DocumentExchange {
     static func message(for error: Error) -> String? {
         if let issue = error as? ArchiveError {
+            if issue == .comment { return String(localized: "The comment range could not be converted.") }
             return issue == .size ? String(localized: "Too many objects or too much image data.")
                 : String(localized: "The embedded object could not be converted.")
         }
@@ -99,7 +100,7 @@ enum DocumentExchange {
     }
 
     static func export(_ document: RichDocument) throws -> DOCXCopy {
-        try DOCXCopy(data: convert(document.rtf(), using: rtf_to_docx))
+        try DOCXCopy(data: convert(ObjectArchive.write(document, exchange: true), using: rtf_to_docx))
     }
 
     private static func convert(

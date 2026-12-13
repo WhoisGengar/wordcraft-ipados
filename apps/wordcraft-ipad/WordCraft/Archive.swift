@@ -1,6 +1,6 @@
 import UIKit
 
-enum ArchiveError: Error { case object, size }
+enum ArchiveError: Error { case object, size, comment }
 
 // RTF 1.9.1 ignorable destination. Other readers show markers, so the editor
 // explicitly recommends DOCX for exchange and PDF for a faithful print copy.
@@ -9,6 +9,7 @@ struct ObjectArchive: Codable {
     static let limit = 48 * 1024 * 1024
     var layout: PageLayout
     var items: [DocumentObject] = []
+    var notes: [ReviewNote]?
 
     static func read(_ data: Data) throws -> RichDocument {
         var body = data
@@ -37,10 +38,11 @@ struct ObjectArchive: Codable {
             text.replaceCharacters(in: found, with: NSAttributedString(attachment: attachment))
             location = found.location + 1
         }
+        try Annotation.restore(archive.notes ?? [], to: text)
         return RichDocument(text: text, layout: archive.layout)
     }
 
-    static func write(_ source: RichDocument) throws -> Data {
+    static func write(_ source: RichDocument, exchange: Bool = false) throws -> Data {
         var archive = ObjectArchive(layout: source.layout)
         let text = NSMutableAttributedString(attributedString: source.text)
         var replacements: [(NSRange, String)] = []
@@ -62,6 +64,29 @@ struct ObjectArchive: Codable {
         }
         guard !invalid else { throw ArchiveError.object }
         guard archive.items.count <= 128 else { throw ArchiveError.size }
+        let annotations = Annotation.all(in: text)
+        guard annotations.count <= 1024 else { throw ArchiveError.comment }
+        var notes: [ReviewNote] = []
+        for annotation in annotations {
+            var note = annotation.note
+            if exchange {
+                guard !annotation.quote.contains(where: { $0.isNewline }), !annotation.quote.contains("\u{fffc}") else {
+                    throw ArchiveError.comment
+                }
+                note.token = "WN" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+                replacements.append((NSRange(location: annotation.range.location, length: 0), note.token + "S"))
+                replacements.append((NSRange(location: NSMaxRange(annotation.range), length: 0), note.token + "E"))
+            } else {
+                note.location = annotation.range.location
+                note.quote = annotation.quote
+            }
+            notes.append(note)
+        }
+        archive.notes = notes
+        text.removeAttribute(.reviewNote, range: range)
+        replacements.sort { a, b in
+            a.0.location == b.0.location ? a.0.length < b.0.length : a.0.location < b.0.location
+        }
         for (range, token) in replacements.reversed() {
             text.replaceCharacters(in: range, with: NSAttributedString(string: token, attributes: [.font: UIFont.systemFont(ofSize: 13)]))
         }
