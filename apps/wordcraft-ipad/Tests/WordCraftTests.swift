@@ -1093,12 +1093,13 @@ extension WordCraftTests {
         XCTAssertTrue(TestProgress().report(version: .writing).contains("WordCraft 1.6"))
         XCTAssertTrue(TestProgress().report(version: .tour).contains("WordCraft 2.0"))
         XCTAssertTrue(TestProgress().report(version: .gestures).contains("WordCraft 3.0"))
-        XCTAssertTrue(TestProgress().report.contains("WordCraft 4.0"))
+        XCTAssertTrue(TestProgress().report(version: .studio).contains("WordCraft 4.0"))
+        XCTAssertTrue(TestProgress().report.contains("WordCraft 5.0"))
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = version == .studio ? "Testliste" : "Liste" + version.rawValue
+        attachment.name = version == .writer ? "Testliste" : "Liste" + version.rawValue
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -1522,6 +1523,192 @@ extension WordCraftTests {
             }
             let attachment = XCTAttachment(image: image)
             attachment.name = palette ? "Farben" : "Seiten"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+}
+
+extension WordCraftTests {
+    @MainActor
+    func testWriterChecklist() async throws {
+        try await checkListScreen(version: .writer, expected: "Testliste 5.0")
+        XCTAssertEqual(ChecklistVersion.writer.total, 20)
+    }
+
+    func testHorizontalRevealAndLongerPull() {
+        XCTAssertFalse(PageSwipe.horizontal(CGPoint(x: -10, y: 80)))
+        XCTAssertTrue(PageSwipe.horizontal(CGPoint(x: -40, y: 5)))
+        XCTAssertFalse(PageSwipe.reveal(open: false, travel: -7, speed: -40))
+        XCTAssertTrue(PageSwipe.reveal(open: false, travel: -35, speed: 0))
+        XCTAssertTrue(PageSwipe.reveal(open: false, travel: -16, speed: -260))
+        XCTAssertFalse(PageSwipe.reveal(open: true, travel: 35, speed: 0))
+        var pull = SheetPull()
+        pull.begin(translation: 0, atBottom: true)
+        XCTAssertFalse(pull.update(translation: -171, atBottom: true))
+        XCTAssertEqual(pull.progress, 2.0/3.0, accuracy: 0.001)
+        XCTAssertFalse(pull.update(translation: -255, atBottom: true))
+        XCTAssertTrue(pull.update(translation: -256.5, atBottom: true))
+        XCTAssertFalse(pull.update(translation: -470, atBottom: true))
+    }
+
+    @MainActor
+    func testPictureDeleteFromSecondaryMenuPreservesTextAndUndo() throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 100, height: 45)).image { c in
+            UIColor.blue.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 100, height: 45))
+        }
+        let block = try DocumentObject.photo(XCTUnwrap(photo.pngData()))
+        let controls = EditingControls()
+        let editor = PaperTextView.make()
+        controls.view = editor
+        let surface = EditorSurface(editor: editor, controls: controls)
+        surface.frame = CGRect(x: 0, y: 0, width: 660, height: 600)
+        try controls.put(block, replacing: nil)
+        surface.layoutIfNeeded()
+        let button = try XCTUnwrap(surface.subviews.compactMap { $0 as? UIButton }.first)
+        XCTAssertTrue(button.menu?.children.compactMap { $0 as? UIAction }.contains { $0.title == "Bild löschen" && $0.attributes.contains(.destructive) } == true)
+        let view = TestTextView()
+        controls.view = view
+        let source = NSMutableAttributedString(string: "Anfang\n")
+        source.append(NSAttributedString(attachment: try BlockAttachment(block)))
+        source.append(NSAttributedString(string: "\nEnde"))
+        view.attributedText = source
+        let target = try XCTUnwrap(controls.objects().first)
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        controls.deleteObject(target)
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "Anfang\nEnde")
+        controls.undo()
+        XCTAssertEqual(view.text, source.string)
+        XCTAssertEqual(controls.objects().first, target)
+    }
+
+    @MainActor
+    func testCustomListsAndParagraphFramesSurviveWorkingCopy() throws {
+        let controls = EditingControls()
+        let view = TestTextView()
+        controls.view = view
+        view.text = "Zug 🚂\nBus"
+        view.selectedRange = NSRange(location: 0, length: view.textStorage.length)
+        controls.formatList(ListPattern(form: .roman, color: "156082", size: 15), start: 4)
+        XCTAssertEqual(view.text, "IV.\tZug 🚂\nV.\tBus")
+        let style = FrameStyle(edges: 31, ink: "104862", weight: 3, dash: 1, shade: "D9F2D0")
+        controls.frameParagraphs(style)
+        let copy = try RichDocument(rtf: RichDocument(text: view.attributedText).rtf())
+        view.attributedText = copy.text
+        let data = try XCTUnwrap(copy.text.attribute(.wcFrame, at: 1, effectiveRange: nil) as? Data)
+        XCTAssertEqual(try JSONDecoder().decode(FrameStyle.self, from: data), style)
+        XCTAssertEqual(controls.documentPatterns().first?.form, .roman)
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        XCTAssertTrue(controls.continueList(at: view.selectedRange))
+        XCTAssertTrue(view.text.hasSuffix("\nVI.\t"))
+        XCTAssertTrue(controls.continueList(at: view.selectedRange))
+        XCTAssertFalse(view.text.hasSuffix("\nVI.\t"))
+        view.selectedRange = NSRange(location: 0, length: view.textStorage.length)
+        controls.formatList(ListPattern(form: .upper, after: ")"), start: 26)
+        XCTAssertEqual(view.text, "Z)\tZug 🚂\nAA)\tBus\n")
+        controls.formatList(nil)
+        XCTAssertEqual(view.text, "Zug 🚂\nBus\n")
+        XCTAssertEqual(ListPattern(form: .outline, parents: [2,3]).prefix(7), "2.3.7.\t")
+        XCTAssertEqual(ListPattern(form: .padded).prefix(1), "01.\t")
+    }
+
+    @MainActor
+    func testNumberedHeadingsAndUpdatingContents() throws {
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 500)
+        controls.view = view
+        view.text = "Kapitel\nRegion\nAusblick"
+        for (i,name) in ["Kapitel","Region","Ausblick"].enumerated() {
+            view.selectedRange = (view.text as NSString).range(of: name)
+            let style = try XCTUnwrap(TextPreset.styles.first { $0.heading == (i == 1 ? 2 : 1) })
+            controls.applyPreset(style)
+        }
+        controls.formatList(ListPattern(form: .outline), byHeading: true)
+        XCTAssertEqual(view.text, "1.\tKapitel\n1.1.\tRegion\n2.\tAusblick")
+        view.selectedRange = NSRange(location: 0, length: 0)
+        XCTAssertTrue(controls.makeContents())
+        XCTAssertTrue(view.text.hasPrefix("Inhaltsverzeichnis\n"))
+        XCTAssertTrue(controls.makeContents())
+        XCTAssertEqual(view.text.components(separatedBy: "Inhaltsverzeichnis").count, 2)
+        XCTAssertEqual(NavigationIndex(view: view, paper: controls.layout).headings.count, 3)
+    }
+
+    @MainActor
+    func testBreakFirstPageAndNotesInPrint() throws {
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 500)
+        controls.view = view
+        view.text = "TitelseiteText"
+        view.selectedRange = NSRange(location: 10, length: 0)
+        controls.breakAtCaret()
+        XCTAssertEqual(view.text, "Titelseite" + PageBreak.separator + "Text")
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        controls.addNote("Quelle am Seitenende", endnote: false)
+        controls.addNote("Anmerkung im Anhang", endnote: true)
+        var paper = PageLayout()
+        paper.uniqueCover = true
+        paper.coverHeader = "Deckblatt"
+        paper.header = "Bericht"
+        paper.numberFrom = 2
+        paper.numberStart = 7
+        paper.lineNumbers = true
+        let copy = try RichDocument(rtf: RichDocument(text: view.attributedText, layout: paper).rtf())
+        XCTAssertEqual(copy.layout, paper)
+        XCTAssertEqual(PaperNote.entries(copy.text).count, 1)
+        let pdf = try XCTUnwrap(PDFDocument(data: paper.render(copy).data))
+        XCTAssertEqual(pdf.pageCount, 2)
+        XCTAssertTrue(pdf.page(at: 0)?.string?.contains("Deckblatt") == true)
+        XCTAssertTrue(pdf.page(at: 1)?.string?.contains("Quelle am Seitenende") == true)
+        XCTAssertTrue(pdf.page(at: 1)?.string?.contains("Anmerkung im Anhang") == true)
+        XCTAssertTrue(paper.bands(page: 2, total: 2).contains { $0.0.string == "7" })
+    }
+
+    func testHistoryKeepsThreeDistinctVersions() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = RecoveryStore(folder: folder)
+        let file = folder.appendingPathComponent("Dokument.rtf")
+        for value in ["eins","zwei","drei","vier","vier"] {
+            try await store.save(RichDocument(text: NSAttributedString(string: value)), file: file)
+        }
+        for (index, value) in ["vier","drei","zwei"].enumerated() {
+            let item = try await store.read(file, version: index)
+            XCTAssertEqual(item.text.string, value)
+        }
+        try await store.clear()
+    }
+
+    @MainActor
+    func testGermanWriterPanels() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        view.frame = window.bounds
+        view.text = "Erstes Kapitel\nZweites Kapitel"
+        controls.view = view
+        let panels: [(String,AnyView)] = [
+            ("Listen",AnyView(ListLibrary(controls: controls, tab: 1))),
+            ("Rahmen",AnyView(BorderPanel(controls: controls))),
+            ("Absatz",AnyView(ParagraphOptions(controls: controls))),
+            ("Stile",AnyView(FormatGallery(controls: controls)))]
+        for (name, panel) in panels {
+            window.rootViewController = UIHostingController(rootView: panel)
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(650))
+            let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
+            XCTAssertFalse(navigation.topItem?.title?.isEmpty ?? true)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = name
             attachment.lifetime = .keepAlways
             add(attachment)
         }

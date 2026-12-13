@@ -37,6 +37,8 @@ struct Item {
     fills: Option<BTreeMap<String, String>>,
     stroke: Option<String>,
     thickness: Option<u8>,
+    edges: Option<u8>,
+    dash: Option<u8>,
     token: String,
     cells: Option<Vec<Vec<String>>>,
     head: bool,
@@ -111,13 +113,23 @@ impl Item {
                 let total = weights.iter().sum::<i32>() as f32;
                 table.grid = weights.iter().map(|w| width * *w as f32 / total).collect();
             }
-            if self.stroke.is_some() || self.thickness.is_some() {
+            if self.stroke.is_some() || self.thickness.is_some() || self.edges.is_some() {
                 let mut border = Border::single(f32::from(self.thickness.unwrap_or(1).min(6)) / 2.);
                 if border.width == 0. {
                     border.style = BorderStyle::None;
                 }
                 border.color = self.stroke.as_deref().and_then(Rgb::parse);
-                table.props.borders = Some(Borders::all(border));
+                if border.width > 0. {
+                    border.style = match self.dash {
+                        Some(1) => BorderStyle::Dashed,
+                        Some(2) => BorderStyle::Dotted,
+                        Some(3) => BorderStyle::Double,
+                        _ => BorderStyle::Single,
+                    };
+                }
+                let side = |bit: u8| Some(if self.edges.unwrap_or(63) & bit != 0 { border } else { Border { style: BorderStyle::None, ..border } });
+                table.props.borders =
+                    Some(Borders { top: side(1), bottom: side(2), left: side(4), right: side(8), between: side(16), inside_v: side(32) });
             }
             for (i, (row, values)) in table.rows.iter_mut().zip(rows).enumerate() {
                 row.props.header = i == 0 && self.head;
@@ -341,9 +353,23 @@ pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
                 if max > 0. {
                     item.widths = Some(t.grid.iter().map(|w| (w * 320. / max).round().clamp(90., 320.) as i32).collect());
                 }
-                if let Some(b) = t.props.borders.as_ref().and_then(|b| b.top) {
-                    item.stroke = b.color.map(|color| color.hex());
-                    item.thickness = Some(if b.is_drawn() { (b.width * 2.).round().clamp(1., 6.) as u8 } else { 0 });
+                if let Some(borders) = &t.props.borders {
+                    let sides = [borders.top, borders.bottom, borders.left, borders.right, borders.between, borders.inside_v];
+                    let mut mask = 0u8;
+                    for (n, side) in sides.into_iter().enumerate() {
+                        if let Some(b) = side.filter(|b| b.is_drawn()) {
+                            mask |= 1 << n;
+                            item.stroke = b.color.map(|color| color.hex());
+                            item.thickness = Some((b.width * 2.).round().clamp(1., 6.) as u8);
+                            item.dash = Some(match b.style {
+                                BorderStyle::Dashed => 1,
+                                BorderStyle::Dotted => 2,
+                                BorderStyle::Double => 3,
+                                _ => 0,
+                            });
+                        }
+                    }
+                    item.edges = Some(mask);
                 }
                 let mut cells = Vec::new();
                 let mut heights = Vec::new();
@@ -481,6 +507,27 @@ mod tests {
         assert_eq!(table.rows[0].cells[0].props.shading, Some(Rgb(12, 55, 120)));
         assert_eq!(table.rows[0].cells[0].blocks[0].as_para().unwrap().text, "Kopf");
         assert!(table.grid[0] < table.grid[1]);
+    }
+
+    #[test]
+    fn border_edges_and_dash_survive_docx() {
+        let item = Item {
+            cells: Some(vec![vec!["A".into(), "B".into()]]),
+            edges: Some(34),
+            dash: Some(1),
+            thickness: Some(4),
+            stroke: Some("0548A3".into()),
+            ..Item::default()
+        };
+        let mut doc = Document::from_text("");
+        doc.body = vec![item.block(&mut doc).unwrap()];
+        let bytes = craft_docx::write(&doc).unwrap();
+        let data = docx_to_rtf(&bytes).unwrap();
+        let archived = separate(&data).unwrap().1.unwrap();
+        let table = &archived.items[0];
+        assert_eq!(table.edges, Some(34));
+        assert_eq!(table.dash, Some(1));
+        assert_eq!(table.stroke.as_deref(), Some("0548A3"));
     }
 
     #[test]

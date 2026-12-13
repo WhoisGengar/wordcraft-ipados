@@ -25,17 +25,55 @@ struct DocumentEditor: View {
     @State private var converting = false
     @State private var failure: String?
     @State private var confirmImport = false
+    @AppStorage("wordcraft.appearance") private var theme = 0
+    @State private var replacingPhoto = false
+    @State private var photoTarget: ObjectTarget?
 
-    var body: some View {
+    private var editorContent: some View {
         VStack(spacing: 0) {
-            EditorRibbon(controls: editing, statistics: $statistics, previewing: $previewing)
-                .fixedSize(horizontal: false, vertical: true)
+            if !editing.focusMode { EditorRibbon(controls: editing, statistics: $statistics, previewing: $previewing)
+                .fixedSize(horizontal: false, vertical: true) }
             RichEditor(document: $document, controls: editing, paper: editing.paged ? editing.layout : nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
             .background(Color(white: 0.925))
-            EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
+            if !editing.focusMode { EditorStatus(text: document.text.string, controls: editing, statistics: $statistics) }
         }
+            .preferredColorScheme(theme == 0 ? nil : (theme == 1 ? .light : .dark))
+            .toolbar(editing.focusMode ? .hidden : .visible, for: .navigationBar)
+            .overlay(alignment: .topTrailing) {
+                if editing.focusMode {
+                    Button("Exit focus", systemImage: "arrow.down.right.and.arrow.up.left") { editing.focusMode = false }
+                        .labelStyle(.iconOnly).buttonStyle(.bordered).background(.regularMaterial, in: Circle())
+                        .padding().keyboardShortcut(.escape, modifiers: [])
+                }
+            }
+            .onChange(of: editing.replaceImage) { _, target in
+                guard let target else { return }
+                photoTarget = target
+                replacingPhoto = true
+                editing.replaceImage = nil
+            }
+            .fileImporter(isPresented: $replacingPhoto, allowedContentTypes: [.image]) { result in
+                guard let target = photoTarget else { return }
+                photoTarget = nil
+                do {
+                    let url = try result.get()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                    var model = try DocumentObject.photo(data)
+                    model.percent = target.model.percent
+                    model.placement = target.model.placement
+                    model.left = target.model.left
+                    model.top = target.model.top
+                    try editing.put(model, replacing: target)
+                } catch { failure = DocumentExchange.message(for: error) }
+            }
+    }
+
+    var body: some View {
+        editorContent
             .onAppear { editing.layout = document.layout; editing.fileURL = fileURL }
             .onChange(of: fileURL) { _, url in editing.fileURL = url }
             .task(id: editing.backupRevision) {
@@ -106,6 +144,14 @@ struct DocumentEditor: View {
                 case .templates: TemplateGallery(controls: editing)
                 case .navigation: DocumentNavigation(controls: editing)
                 case .pages: DocumentNavigation(controls: editing, startOnPages: true)
+                case .studioChecklist: TestChecklist(version: .studio)
+                case .notes: NotePanel(controls: editing)
+                case .presets: FormatGallery(controls: editing)
+                case .paragraph: ParagraphOptions(controls: editing)
+                case .borders: BorderPanel(controls: editing)
+                case .bullets: ListLibrary(controls: editing, tab: 0)
+                case .numbers: ListLibrary(controls: editing, tab: 1)
+                case .outline: ListLibrary(controls: editing, tab: 2)
                 case .gestureChecklist: TestChecklist(version: .gestures)
                 }
             }

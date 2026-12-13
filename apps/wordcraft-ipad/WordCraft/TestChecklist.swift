@@ -12,6 +12,37 @@ struct TestGroup: Identifiable {
     let items: [TestStep]
     var id: String { title }
 
+    static let writer = [
+        TestGroup(title: String(localized: "Writer group 1"), items: [
+            TestStep(id: 1, title: String(localized: "Writer title 1"), detail: String(localized: "Writer step 1")),
+            TestStep(id: 2, title: String(localized: "Writer title 2"), detail: String(localized: "Writer step 2")),
+            TestStep(id: 3, title: String(localized: "Writer title 3"), detail: String(localized: "Writer step 3")),
+            TestStep(id: 4, title: String(localized: "Writer title 4"), detail: String(localized: "Writer step 4")),
+            TestStep(id: 5, title: String(localized: "Writer title 5"), detail: String(localized: "Writer step 5")),
+            TestStep(id: 6, title: String(localized: "Writer title 6"), detail: String(localized: "Writer step 6"))
+        ]),
+        TestGroup(title: String(localized: "Writer group 2"), items: [
+            TestStep(id: 7, title: String(localized: "Writer title 7"), detail: String(localized: "Writer step 7")),
+            TestStep(id: 8, title: String(localized: "Writer title 8"), detail: String(localized: "Writer step 8")),
+            TestStep(id: 9, title: String(localized: "Writer title 9"), detail: String(localized: "Writer step 9")),
+            TestStep(id: 10, title: String(localized: "Writer title 10"), detail: String(localized: "Writer step 10")),
+            TestStep(id: 11, title: String(localized: "Writer title 11"), detail: String(localized: "Writer step 11"))
+        ]),
+        TestGroup(title: String(localized: "Writer group 3"), items: [
+            TestStep(id: 12, title: String(localized: "Writer title 12"), detail: String(localized: "Writer step 12")),
+            TestStep(id: 13, title: String(localized: "Writer title 13"), detail: String(localized: "Writer step 13")),
+            TestStep(id: 14, title: String(localized: "Writer title 14"), detail: String(localized: "Writer step 14")),
+            TestStep(id: 15, title: String(localized: "Writer title 15"), detail: String(localized: "Writer step 15")),
+            TestStep(id: 16, title: String(localized: "Writer title 16"), detail: String(localized: "Writer step 16")),
+            TestStep(id: 17, title: String(localized: "Writer title 17"), detail: String(localized: "Writer step 17"))
+        ]),
+        TestGroup(title: String(localized: "Writer group 4"), items: [
+            TestStep(id: 18, title: String(localized: "Writer title 18"), detail: String(localized: "Writer step 18")),
+            TestStep(id: 19, title: String(localized: "Writer title 19"), detail: String(localized: "Writer step 19")),
+            TestStep(id: 20, title: String(localized: "Writer title 20"), detail: String(localized: "Writer step 20"))
+        ])
+    ]
+
     static let studio = [
         TestGroup(title: String(localized: "Studio group 1"), items: [
             TestStep(id: 1, title: String(localized: "Studio title 1"), detail: String(localized: "Studio step 1")),
@@ -147,13 +178,14 @@ struct TestGroup: Identifiable {
 }
 
 enum ChecklistVersion: String {
-    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0"
+    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0", writer = "5.0"
 
     var groups: [TestGroup] {
         switch self {
         case .review: return TestGroup.previous
         case .writing: return TestGroup.writing
         case .tour: return TestGroup.all
+        case .writer: return TestGroup.writer
         case .studio: return TestGroup.studio
         case .gestures: return TestGroup.gestures
         }
@@ -164,6 +196,7 @@ enum ChecklistVersion: String {
         case .review: return String(localized: "Test checklist 1.2")
         case .writing: return String(localized: "Test checklist 1.6")
         case .tour: return String(localized: "Test checklist 2.0")
+        case .writer: return String(localized: "Test checklist 5.0")
         case .studio: return String(localized: "Test checklist 4.0")
         case .gestures: return String(localized: "Test checklist 3.0")
         }
@@ -190,7 +223,7 @@ struct TestProgress: Codable {
         String(version.total - results.count) + " " + String(localized: "pending")
     }
 
-    var report: String { report(version: .studio) }
+    var report: String { report(version: .writer) }
 
     func report(version: ChecklistVersion) -> String {
         var lines = ["WordCraft " + version.rawValue, summary(version)]
@@ -211,7 +244,7 @@ struct TestChecklist: View {
     let version: ChecklistVersion
     @AppStorage private var saved: Data
 
-    init(version: ChecklistVersion = .studio) {
+    init(version: ChecklistVersion = .writer) {
         self.version = version
         _saved = AppStorage(wrappedValue: Data(), "wordcraft.checklist." + version.rawValue)
     }

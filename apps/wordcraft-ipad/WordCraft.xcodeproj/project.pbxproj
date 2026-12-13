@@ -16,6 +16,11 @@
 		B10000000000000000000017 /* DocumentNavigation.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000022; };
 		B10000000000000000000018 /* TemplateGallery.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000023; };
 		B10000000000000000000019 /* PageGestures.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000024; };
+		B50000000000000000000005 /* References.swift */ = {isa = PBXBuildFile; fileRef = F50000000000000000000005; };
+		B50000000000000000000004 /* Borders.swift */ = {isa = PBXBuildFile; fileRef = F50000000000000000000004; };
+		B50000000000000000000003 /* FormatGallery.swift */ = {isa = PBXBuildFile; fileRef = F50000000000000000000003; };
+		B50000000000000000000002 /* ListLibrary.swift */ = {isa = PBXBuildFile; fileRef = F50000000000000000000002; };
+		B50000000000000000000001 /* PageSwipe.swift */ = {isa = PBXBuildFile; fileRef = F50000000000000000000001; };
 		B40000000000000000000005 /* Recovery.swift */ = {isa = PBXBuildFile; fileRef = F40000000000000000000005; };
 		B40000000000000000000004 /* PaperRulers.swift */ = {isa = PBXBuildFile; fileRef = F40000000000000000000004; };
 		B40000000000000000000003 /* PicturePlacement.swift */ = {isa = PBXBuildFile; fileRef = F40000000000000000000003; };
@@ -50,6 +55,11 @@
 		F10000000000000000000022 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentNavigation.swift; sourceTree = "<group>"; };
 		F10000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateGallery.swift; sourceTree = "<group>"; };
 		F10000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageGestures.swift; sourceTree = "<group>"; };
+		F50000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = References.swift; sourceTree = "<group>"; };
+		F50000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Borders.swift; sourceTree = "<group>"; };
+		F50000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatGallery.swift; sourceTree = "<group>"; };
+		F50000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListLibrary.swift; sourceTree = "<group>"; };
+		F50000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageSwipe.swift; sourceTree = "<group>"; };
 		F40000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recovery.swift; sourceTree = "<group>"; };
 		F40000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperRulers.swift; sourceTree = "<group>"; };
 		F40000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicturePlacement.swift; sourceTree = "<group>"; };
@@ -111,6 +121,11 @@
 				F10000000000000000000022,
 				F10000000000000000000023,
 				F10000000000000000000024,
+				F50000000000000000000005,
+				F50000000000000000000004,
+				F50000000000000000000003,
+				F50000000000000000000002,
+				F50000000000000000000001,
 				F40000000000000000000005,
 				F40000000000000000000004,
 				F40000000000000000000003,
@@ -245,6 +260,11 @@
 				B10000000000000000000017,
 				B10000000000000000000018,
 				B10000000000000000000019,
+				B50000000000000000000005,
+				B50000000000000000000004,
+				B50000000000000000000003,
+				B50000000000000000000002,
+				B50000000000000000000001,
 				B40000000000000000000005,
 				B40000000000000000000004,
 				B40000000000000000000003,

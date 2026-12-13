@@ -6,6 +6,8 @@ final class EditingControls: ObservableObject {
     weak var view: UITextView?
     @Published var fileURL: URL?
     @Published var backupRevision = 0
+    @Published var focusMode = false
+    @Published var replaceImage: ObjectTarget?
     @Published var panel: EditorPanel?
     @Published var noteCount = 0
     @Published var copyFormat: CopyFormat?
@@ -332,6 +334,19 @@ struct RichEditor: UIViewRepresentable {
             (textView as? PaperTextView)?.rememberViewport()
             if text == "\n", controls.continueList(at: range) { return false }
             return true
+        }
+
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange,
+                      suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard range.length > 0 else { return nil }
+            let options = UIMenu(title: String(localized: "Formatting"), children: [
+                UIAction(title: String(localized: "Bold"), image: UIImage(systemName: "bold")) { [weak self] _ in self?.controls.bold() },
+                UIAction(title: String(localized: "Italic"), image: UIImage(systemName: "italic")) { [weak self] _ in self?.controls.italic() },
+                UIAction(title: String(localized: "Underline"), image: UIImage(systemName: "underline")) { [weak self] _ in self?.controls.underline() },
+                UIAction(title: String(localized: "Paragraph")) { [weak self] _ in self?.controls.panel = .paragraph },
+                UIAction(title: String(localized: "Borders and shading")) { [weak self] _ in self?.controls.panel = .borders }
+            ])
+            return UIMenu(children: suggestedActions + [options])
         }
 
         func textViewDidChange(_ textView: UITextView) {

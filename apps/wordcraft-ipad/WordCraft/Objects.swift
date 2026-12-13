@@ -11,6 +11,7 @@ struct DocumentObject: Codable, Equatable {
     var percent = 100
     var alt = ""
     var aspect: CGFloat?
+    var cluster: String?
     var placement: PictureFlow?
     var left: CGFloat?
     var top: CGFloat?
@@ -23,6 +24,17 @@ struct DocumentObject: Codable, Equatable {
     var joins: [String]?
     var stroke: String?
     var thickness: Int?
+    var edges: Int?
+    var dash: Int?
+    var frameStyle: FrameStyle {
+        get { FrameStyle(edges: edges ?? 63, ink: stroke ?? "A6BAD1", weight: thickness ?? 1, dash: dash ?? 0) }
+        set {
+            edges = newValue.edges
+            stroke = newValue.ink
+            thickness = newValue.weight
+            dash = newValue.dash
+        }
+    }
 
     func merged(_ row: Int, _ column: Int) -> Bool {
         joins?.contains("\(row):\(column)") == true
@@ -156,7 +168,11 @@ struct DocumentObject: Codable, Equatable {
                         context.fill(rect)
                     }
                     let line = CGFloat(max(0, min(6, thickness ?? 1))) / 2
-                    if line > 0 { context.cgContext.stroke(rect.insetBy(dx: line/2, dy: line/2), width: line) }
+                    if line > 0 {
+                        let flags = frameStyle.cell(row: r, column: column, lastRow: r == rows.count - 1,
+                            lastColumn: column + (merged(r, column) ? 2 : 1) == columns)
+                        frameStyle.line(context.cgContext, rect: rect, flags: flags)
+                    }
                     value.draw(with: rect.insetBy(dx: 7, dy: 6), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
                 }
                 y += heights[r]

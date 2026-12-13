@@ -96,22 +96,24 @@ extension EditingControls {
 struct PageThumbnail: View {
     let controls: EditingControls
     let number: Int
+    @State private var preview: UIImage?
     var body: some View {
         let paper = controls.layout
         let scale = min(58 / paper.bounds.width, 72 / paper.bounds.height)
         let size = CGSize(width: paper.bounds.width * scale, height: paper.bounds.height * scale)
-        return Canvas { context, _ in
+        return Color.white.overlay {
+            if let preview { Image(uiImage: preview).resizable() }
+        }.task(id: number) { @MainActor in
             guard let view = controls.view else { return }
             let manager = view.layoutManager
             let y = CGFloat(number - 1) * paper.pitch
             let rect = CGRect(origin: CGPoint(x: 0, y: y), size: paper.bodySize)
             let range = manager.glyphRange(forBoundingRect: rect, in: view.textContainer)
             guard range.length > 0 else { return }
-            context.withCGContext { cg in
+            preview = UIGraphicsImageRenderer(size: size).image { context in
+                let cg = context.cgContext
                 cg.scaleBy(x: scale, y: scale)
                 cg.clip(to: paper.bounds.insetBy(dx: paper.margin, dy: paper.margin))
-                UIGraphicsPushContext(cg)
-                defer { UIGraphicsPopContext() }
                 let origin = CGPoint(x: paper.margin, y: paper.margin - y)
                 UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
                     let pictures = (view.textContainer as? PaperContainer)?.pictures.filter { $0.sheet == number - 1 } ?? []

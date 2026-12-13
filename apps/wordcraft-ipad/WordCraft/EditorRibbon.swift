@@ -22,6 +22,9 @@ struct EditorRibbon: View {
     @Binding var previewing: Bool
     @State private var page: RibbonPage = .home
     @State private var collapsed = false
+    @State private var noHeadings = false
+    @State private var cannotSplit = false
+    @AppStorage("wordcraft.appearance") private var theme = 0
     private static let families = UIFont.familyNames.filter { !$0.hasPrefix(".") }.sorted()
     private static let sizes: [CGFloat] = [8, 9, 10, 11, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 32, 36, 40, 48, 56, 64, 72, 96]
 
@@ -156,6 +159,12 @@ struct EditorRibbon: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(Color.accentColor)
                 .keyboardShortcut(.return, modifiers: [.command])
+            if target.model.picture != nil {
+                wrapMenu(target)
+                if target.model.flow != .inline {
+                    pictureOptions(target)
+                }
+            }
             Divider().frame(height: 32)
             Button("Move up", systemImage: "arrow.up") { controls.step(target, down: false) }
                 .disabled(controls.stepDestination(for: target, down: false) == nil)
@@ -171,15 +180,7 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var home: some View {
         group("Styles") {
-            Menu {
-                Button("Body text") { controls.style(size: 17, bold: false, color: .black, spacing: 6) }
-                Button("Title") { controls.style(size: 30, bold: true, color: .black, spacing: 16) }
-                Button("Heading 1") { controls.style(size: 24, bold: true, color: UIColor(red: 0.1, green: 0.26, blue: 0.49, alpha: 1), spacing: 10) }
-                Button("Heading 2") { controls.style(size: 19, bold: true, color: UIColor(red: 0.1, green: 0.32, blue: 0.58, alpha: 1), spacing: 8) }
-                Button("Subtitle") { controls.style(size: 16, bold: false, color: Ink.ui("526779"), spacing: 12) }
-                Button("Heading 3") { controls.style(size: 18, bold: true, color: Ink.ui("156082"), spacing: 6) }
-                Button("Caption") { controls.style(size: 12, bold: false, color: Ink.ui("44546A"), spacing: 4) }
-            } label: { Label("Styles", systemImage: "textformat.size").labelStyle(.iconOnly).frame(width: 50, height: 44) }
+            action("Style gallery", "textformat.size") { controls.panel = .presets }
         }
         Divider().frame(height: 52)
         group("Font family") { fontMenus }
@@ -188,6 +189,10 @@ struct EditorRibbon: View {
         Divider().frame(height: 52)
         group("Lists") {
             Menu {
+                Button("Bullet library", systemImage: "list.bullet") { controls.panel = .bullets }
+                Button("Numbering library", systemImage: "list.number") { controls.panel = .numbers }
+                Button("Multilevel", systemImage: "list.number.rtl") { controls.panel = .outline }
+                Divider()
                 Button("Bulleted list", systemImage: "list.bullet") { controls.list(.bullet) }
                     .keyboardShortcut("8", modifiers: [.command, .shift])
                 Button("Numbered list", systemImage: "list.number") { controls.list(.number) }
@@ -198,7 +203,10 @@ struct EditorRibbon: View {
             .help("Lists")
         }
         Divider().frame(height: 52)
-        group("Paragraph") { alignments }
+        group("Paragraph") {
+            action("Borders and shading", "square.dashed") { controls.panel = .borders }
+            alignments
+        }
         Divider().frame(height: 52)
         group("Editing") {
             action("Find", "magnifyingglass") { controls.find() }
@@ -259,7 +267,77 @@ struct EditorRibbon: View {
         }
     }
 
+    private func pictureOptions(_ target: ObjectTarget) -> some View {
+        Menu {
+            ForEach([0,1,2], id: \.self) { n in
+                Button {
+                    var model = target.model
+                    model.left = CGFloat(n) / 2
+                    do {
+                        try controls.put(model, replacing: target)
+                        controls.selectedObject = ObjectTarget(id: target.id, model: model)
+                    } catch { controls.open(target) }
+                } label: { Text([LocalizedStringKey("Align left"),"Center","Align right"][n]) }
+            }
+            Divider()
+            if target.model.cluster != nil {
+                Button("Ungroup pictures") { controls.groupPictures(target, with: nil) }
+            } else {
+                let peers = controls.floatingPeers(of: target).filter { $0.index != target.id && $0.block.model.cluster == nil }
+                Menu("Group pictures") {
+                    ForEach(Array(peers.enumerated()), id: \.element.index) { n, item in
+                        Button(String(n+1) + " · " + item.block.model.description) { controls.groupPictures(target, with: item.index) }
+                    }
+                }.disabled(peers.isEmpty)
+            }
+        } label: { Label("Align picture", systemImage: "align.horizontal.center") }
+    }
+
+    private func wrapMenu(_ target: ObjectTarget) -> some View {
+        Menu { flowChoices(target) } label: { Label("Text wrapping", systemImage: "text.alignleft") }
+    }
+
+    @ViewBuilder private func flowChoices(_ target: ObjectTarget) -> some View {
+            ForEach(PictureFlow.allCases, id: \.rawValue) { flow in
+                Button {
+                    var model = target.model
+                    model.placement = flow
+                    do {
+                        try controls.put(model, replacing: target)
+                        controls.selectedObject = ObjectTarget(id: target.id, model: model)
+                    } catch { controls.open(target) }
+                } label: {
+                    if target.model.flow == flow { Label(flow.title, systemImage: "checkmark") }
+                    else { Text(verbatim: flow.title) }
+                }
+            }
+    }
+
     @ViewBuilder private var layout: some View {
+        Button("Indent and spacing", systemImage: "increase.indent") { controls.panel = .paragraph }.padding(.horizontal, 8)
+        Menu {
+            let photos = controls.objects().filter { $0.model.picture != nil }
+            if photos.isEmpty { Text("Insert a picture first.") }
+            ForEach(Array(photos.enumerated()), id: \.element.id) { n, item in
+                Menu(String(n + 1) + " · " + item.model.description) { flowChoices(item) }
+            }
+        } label: { Label("Text wrapping", systemImage: "text.alignleft") }.padding(.horizontal, 8)
+        Menu {
+            ForEach([2,3], id: \.self) { n in
+                Button(String(n)) {
+                    if let draft = controls.columnDraft(count: n) { controls.objectDraft = draft }
+                    else { cannotSplit = true }
+                }
+            }
+            Text("Creates a borderless table from plain text. Review the columns before applying.")
+        } label: { Label("Columns", systemImage: "rectangle.split.2x1") }
+        .padding(.horizontal, 8)
+        .alert("Select a shorter text without objects, notes or page breaks.", isPresented: $cannotSplit) {
+            Button("OK", role: .cancel) {}
+        }
+        Button("Page break", systemImage: "arrow.down.to.line") { controls.breakAtCaret() }
+            .disabled(!controls.paged).keyboardShortcut(.return, modifiers: [.command]).padding(.horizontal, 8)
+
         Menu {
             Picker("Paper size", selection: $controls.layout.paper) {
                 ForEach(PageLayout.Paper.allCases, id: \.self) { paper in
@@ -275,6 +353,7 @@ struct EditorRibbon: View {
                     Text(verbatim: String(value) + " mm").tag(value)
                 }
             }
+            Toggle("Line numbers", isOn: Binding(get: { controls.layout.lineNumbers == true }, set: { controls.layout.lineNumbers = $0 }))
             Toggle("Page numbers", isOn: $controls.layout.numbered)
             Toggle("Include page total", isOn: $controls.layout.totalEnabled)
                 .disabled(!controls.layout.numbered)
@@ -305,15 +384,17 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var viewOptions: some View {
-        Slider(value: Binding(get: { Double(controls.zoom) }, set: { controls.setZoom(CGFloat($0)) }),
-               in: 0.2...5, step: 0.05)
-            .frame(width: 132, height: 44)
-            .accessibilityLabel("Zoom")
-            .help("Two fingers on the screen or a compatible trackpad. Hold Command and scroll to zoom with a mouse.")
-            .accessibilityValue(Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %"))
-        Divider().frame(height: 32)
         Button("Navigation", systemImage: "list.bullet.indent") { controls.panel = .navigation }
             .padding(.horizontal, 8).frame(minHeight: 44)
+        Button("Focus mode", systemImage: "arrow.up.left.and.arrow.down.right") { controls.focusMode = true }
+            .padding(.horizontal, 8).keyboardShortcut("f", modifiers: [.command, .shift])
+        Menu {
+            Picker("Appearance", selection: $theme) {
+                Text("System appearance").tag(0)
+                Text("Light mode").tag(1)
+                Text("Dark mode").tag(2)
+            }
+        } label: { Label("Appearance", systemImage: "circle.lefthalf.filled") }.padding(.horizontal, 8)
         Toggle("Rulers", isOn: $controls.rulers).toggleStyle(.switch).fixedSize()
             .disabled(!controls.paged).padding(.horizontal, 8)
         Button("Whole page", systemImage: "doc") { controls.fitPaper(wholePage: true) }
@@ -337,6 +418,10 @@ struct EditorRibbon: View {
             Button("New page", systemImage: "doc.badge.plus") { controls.appendSheet() }
                 .disabled(!controls.paged || controls.pageCount >= 1000)
                 .help("Append a page at the end")
+            Button("Table of contents", systemImage: "list.bullet.indent") { noHeadings = !controls.makeContents() }
+                .disabled(!controls.paged)
+                .alert("No headings yet", isPresented: $noHeadings) { Button("OK", role: .cancel) {} } message: { Text("Apply heading styles first. Use Contents again to update the page numbers.") }
+            Button("Footnotes and endnotes", systemImage: "text.append") { controls.panel = .notes }
             ObjectTools(controls: controls)
             Divider().frame(height: 34)
             Button("Date", systemImage: "calendar") { insertDate(date: .long, time: .none) }
@@ -385,10 +470,11 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 4.0", systemImage: "checklist") { controls.panel = .checklist }
+            Button("Test checklist 5.0", systemImage: "checklist") { controls.panel = .checklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
+                Button("Test checklist 4.0") { controls.panel = .studioChecklist }
                 Button("Test checklist 3.0") { controls.panel = .gestureChecklist }
                 Button("Test checklist 2.0") { controls.panel = .tourChecklist }
                 Button("Test checklist 1.6") { controls.panel = .writingChecklist }

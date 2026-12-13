@@ -124,6 +124,8 @@ struct PagePreview: View {
             switch error {
             case PageLayout.RenderError.attachment:
                 failure = String(localized: "Remove embedded objects from a copy before creating a PDF.")
+            case PageLayout.RenderError.notes:
+                failure = String(localized: "Shorten the footnotes on this page or convert them to endnotes.")
             case PageLayout.RenderError.tooLong:
                 failure = String(localized: "This document exceeds the limit of 1,000 PDF pages.")
             default:

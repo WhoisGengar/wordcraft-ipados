@@ -11,6 +11,7 @@ struct ObjectArchive: Codable {
     var items: [DocumentObject] = []
     var notes: [ReviewNote]?
     var pageToken: String?
+    var formatting: [FormatRun]?
 
     static func read(_ data: Data, exchange: Bool = false) throws -> RichDocument {
         var body = data
@@ -50,6 +51,10 @@ struct ObjectArchive: Codable {
             let count = text.mutableString.replaceOccurrences(of: token, with: PageBreak.separator, options: .literal,
                                                                range: NSRange(location: 0, length: text.length))
             guard count > 0 else { throw ArchiveError.object }
+        }
+        if let runs = archive.formatting {
+            guard runs.count <= 50000 else { throw ArchiveError.size }
+            for run in runs { run.restore(text) }
         }
         try Annotation.restore(archive.notes ?? [], to: text)
         return RichDocument(text: text, layout: archive.layout)
@@ -118,12 +123,17 @@ struct ObjectArchive: Codable {
             notes.append(note)
         }
         archive.notes = notes
+        let runs = try FormatRun.extract(text)
+        if !exchange && !runs.isEmpty { archive.formatting = runs }
         text.removeAttribute(.reviewNote, range: range)
         replacements.sort { a, b in
             a.0.location == b.0.location ? a.0.length < b.0.length : a.0.location < b.0.location
         }
         for (range, token) in replacements.reversed() {
             text.replaceCharacters(in: range, with: NSAttributedString(string: token, attributes: [.font: UIFont.systemFont(ofSize: 13)]))
+        }
+        if exchange {
+            text.append(NSAttributedString(string: PaperNote.appendix(source.text), attributes: [.font: UIFont.systemFont(ofSize: 12)]))
         }
         var body = try text.data(from: NSRange(location: 0, length: text.length),
                                  documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])

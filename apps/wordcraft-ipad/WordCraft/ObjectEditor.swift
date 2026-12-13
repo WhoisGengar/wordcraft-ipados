@@ -104,6 +104,26 @@ private struct BandEditor: View {
                     Toggle("Include page total", isOn: $layout.totalEnabled)
                         .disabled(!layout.numbered)
                 }
+                Section("First page") {
+                    Toggle("Different first page", isOn: Binding(get: { layout.uniqueCover == true }, set: {
+                        layout.uniqueCover = $0
+                        if $0 && layout.numberFrom == nil { layout.numberFrom = 2 }
+                    }))
+                    if layout.uniqueCover == true {
+                        TextField("Header", text: Binding(get: { layout.coverHeader ?? "" }, set: { layout.coverHeader = $0 }))
+                        TextField("Footer", text: Binding(get: { layout.coverFooter ?? "" }, set: { layout.coverFooter = $0 }))
+                    }
+                }
+                if layout.numbered {
+                    Section("Numbering") {
+                        Stepper(value: Binding(get: { layout.numberFrom ?? 1 }, set: { layout.numberFrom = $0 }), in: 1...1000) {
+                            Text("From page"); Text(verbatim: String(layout.numberFrom ?? 1))
+                        }
+                        Stepper(value: Binding(get: { layout.numberStart ?? 1 }, set: { layout.numberStart = $0 }), in: 1...9999) {
+                            Text("Start at"); Text(verbatim: String(layout.numberStart ?? 1))
+                        }
+                    }
+                }
                 Text("Use one short line per field. Check the result in print preview.")
             }
             .navigationTitle("Header and footer")

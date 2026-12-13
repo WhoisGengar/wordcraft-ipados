@@ -62,13 +62,21 @@ struct NavigationIndex {
             let paragraph = NSRange(location: position, length: contentEnd - position)
             let first = text.rangeOfCharacter(from: CharacterSet.whitespacesAndNewlines.inverted,
                                               options: [], range: paragraph).location
-            guard first != NSNotFound, let font = storage.attribute(.font, at: first, effectiveRange: nil) as? UIFont,
-                  font.pointSize >= 18, font.fontDescriptor.symbolicTraits.contains(.traitBold) else { continue }
+            guard first != NSNotFound, storage.attribute(.wcIndex, at: first, effectiveRange: nil) == nil else { continue }
+            let explicit = (storage.attribute(.wcHeading, at: first, effectiveRange: nil) as? Data)?.first
+            let level: Int
+            if let explicit {
+                guard (1...9).contains(explicit) else { continue }
+                level = Int(explicit) - 1
+            } else {
+                guard let font = storage.attribute(.font, at: first, effectiveRange: nil) as? UIFont,
+                      font.pointSize >= 18, font.fontDescriptor.symbolicTraits.contains(.traitBold) else { continue }
+                level = font.pointSize >= 28 ? 0 : (font.pointSize >= 22 ? 1 : 2)
+            }
             let range = NSRange(location: first, length: contentEnd - first)
             let title = text.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !title.contains("\u{fffc}") else { continue }
             while pageIndex + 1 < starts.count && starts[pageIndex + 1] <= first { pageIndex += 1 }
-            let level = font.pointSize >= 28 ? 0 : (font.pointSize >= 22 ? 1 : 2)
             headings.append(NavigationEntry(range: range, title: title, level: level,
                                             page: paper == nil ? nil : pageIndex + 1))
         }
@@ -112,7 +120,6 @@ struct DocumentNavigation: View {
     @State private var pending: Int?
     @State private var failed = false
     @State private var generation = 0
-    @State private var hovered: Int?
     @State private var revealed: Int?
 
     init(controls: EditingControls, startOnPages: Bool = false) {
@@ -179,6 +186,8 @@ struct DocumentNavigation: View {
             .alert("Page could not be changed", isPresented: $failed) {
                 Button("OK", role: .cancel) {}
             } message: { Text("Check the page and document size, then try again.") }
+            .onChange(of: search) { _, _ in revealed = nil }
+            .onChange(of: pages) { _, _ in revealed = nil }
             .searchable(text: $search, prompt: Text("Filter headings or page previews"))
             .task {
                 if let view = controls.view {
@@ -187,6 +196,42 @@ struct DocumentNavigation: View {
                     index = snapshot
                 }
             }
+        }
+    }
+
+    private func row(_ entry: NavigationEntry) -> some View {
+        HStack {
+        Button {
+            if revealed != nil { revealed = nil; return }
+            controls.jump(to: entry)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                if pages, let page = entry.page {
+                    PageThumbnail(controls: controls, number: page).id(generation)
+                    Text(verbatim: String(page)).font(.headline.monospacedDigit())
+                        .frame(minWidth: 28)
+                        .accessibilityLabel(Text(verbatim: String(localized: "Page") + " \(page)"))
+                }
+                Text(verbatim: entry.title.isEmpty ? "—" : entry.title)
+                    .font(!pages && entry.level < 2 ? .headline : .body)
+                    .foregroundStyle(.primary).lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(.leading, CGFloat(entry.level) * 14)
+                Spacer()
+                if !pages, let page = entry.page {
+                    Text(verbatim: String(localized: "Page") + " \(page)").font(.subheadline)
+                }
+                Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        if pages, let page = entry.page {
+            Menu { actions(page) } label: {
+                Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+            }.accessibilityLabel("Manage pages").buttonStyle(.borderless)
+        }
         }
     }
 
@@ -202,56 +247,13 @@ struct DocumentNavigation: View {
                     Text("No matching entries").foregroundStyle(.secondary)
                 }
                 ForEach(matches) { entry in
-                    HStack {
-                    Button {
-                        controls.jump(to: entry)
-                        dismiss()
-                    } label: {
-                        HStack(spacing: 12) {
-                            if pages, let page = entry.page {
-                                PageThumbnail(controls: controls, number: page).id(generation)
-                                Text(verbatim: String(page)).font(.headline.monospacedDigit())
-                                    .frame(minWidth: 28)
-                                    .accessibilityLabel(Text(verbatim: String(localized: "Page") + " \(page)"))
-                            }
-                            Text(verbatim: entry.title.isEmpty ? "—" : entry.title)
-                                .font(!pages && entry.level < 2 ? .headline : .body)
-                                .foregroundStyle(.primary).lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                                .padding(.leading, CGFloat(entry.level) * 14)
-                            Spacer()
-                            if !pages, let page = entry.page {
-                                Text(verbatim: String(localized: "Page") + " \(page)").font(.subheadline)
-                            }
-                            Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
-                        }
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                    Group {
+                        if pages, let page = entry.page {
+                            PageSwipeRow(number: page, revealed: $revealed, duplicate: { change(page, .duplicate) },
+                                         remove: { pending = page }) { row(entry) }
+                        } else { row(entry) }
                     }
-                    .buttonStyle(.plain)
-                    if pages, let page = entry.page {
-                        if revealed == page {
-                            Button("Delete page", role: .destructive) { pending = page }
-                                .buttonStyle(.borderedProminent).tint(.red)
-                        }
-                        Menu { actions(page) } label: {
-                            Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-                        }.accessibilityLabel("Manage pages").buttonStyle(.borderless)
-                    }
-                    }
-                    .onHover { inside in hovered = inside ? entry.page : nil }
-                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                        guard pages, let page = entry.page, hovered == page,
-                              abs(value.translation.width) > abs(value.translation.height) else { return }
-                        withAnimation { revealed = value.translation.width < -38 ? page : nil }
-                    })
                     .contextMenu { if pages, let page = entry.page { actions(page) } }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if pages, hovered == nil, let page = entry.page {
-                            Button("Delete page", systemImage: "trash", role: .destructive) { pending = page }
-                            Button("Duplicate page", systemImage: "plus.square.on.square") { change(page, .duplicate) }
-                                .tint(.blue)
-                        }
-                    }
                     .moveDisabled(!pages || !search.isEmpty)
                 }
                 .onMove { from, to in

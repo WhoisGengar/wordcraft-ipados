@@ -32,40 +32,11 @@ extension EditingControls {
     }
 
     func list(_ kind: ListKind) {
-        guard let view, view.isEditable, view.markedTextRange == nil else { return }
-        view.becomeFirstResponder()
-        let selection = view.selectedRange
-        let string = view.textStorage.string as NSString
-        guard NSMaxRange(selection) <= string.length else { return }
-        let range = string.paragraphRange(for: selection)
-        let result = NSMutableAttributedString(attributedString: view.textStorage.attributedSubstring(from: range))
-        var changes: [(NSRange, NSAttributedString)] = []
-        var cursor = range.location
-        var ordinal = 1
-        repeat {
-            var end = cursor
-            var contentEnd = cursor
-            string.getParagraphStart(nil, end: &end, contentsEnd: &contentEnd, for: NSRange(location: cursor, length: 0))
-            let line = string.substring(with: NSRange(location: cursor, length: contentEnd - cursor))
-            if !line.contains("\u{fffc}") && (!line.isEmpty || selection.length == 0) {
-                let current = ListKind.marker(in: line)
-                let old = NSRange(location: cursor - range.location, length: current.length)
-                let replacement = markerString(kind.prefix(ordinal), at: cursor, in: view)
-                if old.length > 0 || replacement.length > 0 { changes.append((old, replacement)) }
-                ordinal += 1
-            }
-            guard end > cursor else { break }
-            cursor = end
-        } while cursor < NSMaxRange(range)
-        guard !changes.isEmpty else { return }
-        var caret = selection.location - range.location
-        for (old, replacement) in changes.reversed() {
-            if caret >= old.location { caret = max(caret, NSMaxRange(old)) + replacement.length - old.length }
-            result.replaceCharacters(in: old, with: replacement)
+        switch kind {
+        case .bullet: formatList(ListPattern(form: .bullet, glyph: "•"))
+        case .number: formatList(ListPattern(form: .decimal))
+        case .none: formatList(nil)
         }
-        let next = selection.length == 0 ? NSRange(location: range.location + caret, length: 0)
-            : NSRange(location: range.location, length: result.length)
-        apply(result, at: range, selection: next)
     }
 
     // Only intercept Return at the end of a marked paragraph. Native text
@@ -79,6 +50,9 @@ extension EditingControls {
         string.getParagraphStart(&start, end: nil, contentsEnd: &end, for: range)
         guard end == range.location, start < end else { return false }
         let line = string.substring(with: NSRange(location: start, length: end - start))
+        if !line.contains("\u{fffc}"), let mark = ListStamp.read(view.textStorage, at: start) {
+            return repeatMarker(mark, at: start, end: end)
+        }
         let marker = ListKind.marker(in: line)
         guard marker.kind != .none, marker.number < 999999, !line.contains("\u{fffc}") else { return false }
         if line.utf16.count == marker.length {

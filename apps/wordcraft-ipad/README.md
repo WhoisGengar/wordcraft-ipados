@@ -4,6 +4,45 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 5.0 auf dem iPad
+
+Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem
+Windows-Laptop. Entpacke die ZIP auf dem iPad. Öffne in AltStore Classic **My Apps → +**
+und wähle **WordCraft.ipa** mit dem bisherigen Apple Account. Unter **Datei → Testliste 5.0**
+findest du 20 Prüfungen. Die früheren Listen und Ergebnisse bleiben erhalten.
+
+- Unter **Seite X von Y → Seiten verwalten** öffnet eine kurze Bewegung nach links
+  die Aktionen. Mit der Maus die Taste beim Ziehen gedrückt halten. Nach rechts schließen.
+  Löschen erfordert eine Bestätigung. Der Seitenring braucht jetzt 256,5 statt 171 Punkte.
+  Der Zoom bleibt unten und über die Gesten erreichbar. Der Schieberegler in „Ansicht“ entfällt.
+- Rechtsklick auf ein Bild öffnet **Bild kopieren**, **Bild ersetzen** und **Bild löschen**.
+  „Rückgängig“ stellt das Bild wieder her. Zwei frei platzierte Bilder derselben Seite kannst
+  du über **Bild ausrichten → Bilder gruppieren** zusammen bewegen.
+- **Start → Listen** öffnet die Bibliotheken. Wähle Aufzählungszeichen, Zahlenformate
+  oder mehrere Ebenen. Die Marker sind bearbeitbarer Text. Die Eingabetaste am Zeilenende
+  setzt eine Liste fort. Eine zweite Eingabe auf einem leeren Listenpunkt beendet die Liste.
+  Bei Änderungen bestehender Reihenfolgen die Absätze erneut nummerieren.
+- **Start → Formatvorlagen** bietet neun Überschriftenebenen und eigene Vorlagen.
+  Wähle **Einfügen → Inhaltsverzeichnis** an der gewünschten Stelle. Nach Änderungen
+  erneut anwählen, um das erzeugte Verzeichnis samt Seitenzahlen zu ersetzen.
+- **Start → Rahmen und Schattierung** formatiert Absätze oder zeichnet ein Tabellenraster.
+  Im Tabelleneditor stehen zusätzlich Innenlinien, Diagonalen und Gitternetzlinien zur Verfügung.
+- **Layout → Einzug und Abstand** enthält Einzüge in cm, Abstände in pt und Silbentrennung.
+  Über **Layout** erreichst du außerdem Seitenumbruch, Textumbruch, Zeilennummern unter
+  „Seite einrichten“ und Spalten. Spalten sind ein bearbeitbarer rahmenloser Tabellenblock
+  für kurzen unformatierten Text. Sie fließen nicht automatisch ineinander.
+- **Einfügen → Fuß- und Endnoten** setzt kurze Fußnoten in den Fußbereich und hängt
+  Endnoten als Text an. Nummern bleiben bei Umstellungen fest. DOCX sammelt Fußnoten am Ende.
+  **Einfügen → Kopf- und Fußzeile** legt ein eigenes Deckblatt und den Nummerierungsbeginn fest.
+- **Ansicht → Fokusmodus** blendet die Leisten aus. Das Symbol oben rechts beendet den Modus.
+  **Darstellung** wechselt zwischen hell, dunkel und System. Das Papier bleibt weiß.
+- **Datei → Wiederherstellung** speichert auf Wunsch bis zu drei verschiedene lokale
+  Fassungen pro Dateipfad. Automatische Sicherungen sind optional. Sie bleiben auf dem iPad.
+
+Speichere deine Arbeitsdatei in WordCraft als RTF. Für ein festes Druckbild verwende PDF.
+DOCX überträgt Listen als Text. Eigene Vorlagen, Absatzrahmen, Deckblatt, Bildgruppen,
+Diagonalen und die Platzierung frei beweglicher Bilder können in anderen Programmen abweichen.
+
 ## WordCraft 4.0 auf dem iPad
 
 Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem

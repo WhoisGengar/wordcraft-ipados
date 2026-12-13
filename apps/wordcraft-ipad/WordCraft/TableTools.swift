@@ -75,6 +75,7 @@ struct TableGrid: View {
     @Binding var model: DocumentObject
     let rows: Int
     let columns: Int
+    @State private var showGrid = false
     @State private var dragStart: Int?
     @State private var prior: DocumentObject?
     @State private var lastEdit: DocumentObject?
@@ -110,6 +111,11 @@ struct TableGrid: View {
                     Text("Line width")
                     Text(verbatim: String(format: "%.1f pt", Double(model.thickness ?? 1) / 2))
                 }
+            }
+            Toggle("Show gridlines", isOn: $showGrid)
+            NavigationLink("Borders and shading") {
+                Form { FrameChoices(style: $model.frameStyle, table: true) }
+                    .navigationTitle("Borders and shading")
             }
             if let prior, lastEdit == model {
                 Button("Undo table change", systemImage: "arrow.uturn.backward") {
@@ -232,6 +238,7 @@ struct TableGrid: View {
                 Image(systemName: "ellipsis").frame(width: 32, height: 44)
             }.buttonStyle(.borderless).accessibilityLabel("Cell options")
         }
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(showGrid ? Color.secondary : .clear, style: StrokeStyle(lineWidth: 1, dash: [3,2])))
             .contextMenu { cellActions(row, column, key) }
             .frame(width: CGFloat(width), height: CGFloat(model.rowHeight(row)))
             .background(fill ?? (row == 0 && model.head ? Color.accentColor.opacity(0.13) : Color(uiColor: .secondarySystemFill)),

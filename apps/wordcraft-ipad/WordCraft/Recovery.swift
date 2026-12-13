@@ -1,7 +1,7 @@
 import SwiftUI
 import CryptoKit
 
-// One opt-in snapshot per local document URL. Never list or upload paths.
+// Three opt-in snapshots per local document URL. Never list or upload paths.
 actor RecoveryStore {
     static let shared = RecoveryStore()
     let folder: URL
@@ -10,9 +10,9 @@ actor RecoveryStore {
         self.folder = folder
     }
 
-    private func destination(_ file: URL) -> URL {
+    private func destination(_ file: URL, version: Int = 0) -> URL {
         let id = SHA256.hash(data: Data(file.standardizedFileURL.path.utf8)).map { String(format: "%02x", $0) }.joined()
-        return folder.appendingPathComponent(id).appendingPathExtension("rtf")
+        return folder.appendingPathComponent(version == 0 ? id : id + "-\(version)").appendingPathExtension("rtf")
     }
 
     func save(_ source: RichDocument, file: URL) throws {
@@ -24,11 +24,19 @@ actor RecoveryStore {
         var flags = URLResourceValues()
         flags.isExcludedFromBackup = true
         try location.setResourceValues(flags)
+        if let latest = try? Data(contentsOf: destination(file)), latest == bytes { return }
+        for version in [2,1] {
+            let from = destination(file, version: version - 1)
+            if FileManager.default.fileExists(atPath: from.path) {
+                try Data(contentsOf: from).write(to: destination(file, version: version),
+                                               options: [.atomic, .completeFileProtection])
+            }
+        }
         try bytes.write(to: destination(file), options: [.atomic, .completeFileProtection])
     }
 
-    func read(_ file: URL) throws -> RichDocument {
-        try RichDocument(rtf: Data(contentsOf: destination(file)))
+    func read(_ file: URL, version: Int = 0) throws -> RichDocument {
+        try RichDocument(rtf: Data(contentsOf: destination(file, version: version)))
     }
 
     func clear() throws {
@@ -47,17 +55,25 @@ struct RecoveryMenu: View {
     @State private var restored: RichDocument?
     @State private var saving = false
 
+    private func restoreButton(_ name: LocalizedStringKey, _ n: Int) -> some View {
+        Button(name) {
+            guard let file else { return }
+            Task {
+                do { restored = try await RecoveryStore.shared.read(file, version: n) }
+                catch { issue = String(localized: "No readable backup for this document.") }
+            }
+        }
+    }
+
     var body: some View {
         Menu {
             Toggle("Automatic local backups", isOn: $automatic)
-            Text("One local copy per file path. After a change it replaces the previous copy. Moving the file changes its path.")
+            Text("Up to three different local copies per file path. Moving or renaming the file changes its path.")
             Button("Back up now") { revision += 1 }.disabled(file == nil || (controls.view?.textStorage.length ?? 0) == 0 || saving)
-            Button("Restore backup") {
-                guard let file else { return }
-                Task {
-                    do { restored = try await RecoveryStore.shared.read(file) }
-                    catch { issue = String(localized: "No readable backup for this document.") }
-                }
+            Menu("Restore backup") {
+                restoreButton("Latest copy", 0)
+                restoreButton("Previous copy", 1)
+                restoreButton("Oldest copy", 2)
             }.disabled(file == nil || saving)
             Button("Delete all local backups", role: .destructive) { clear = true }
         } label: { Label("Recovery", systemImage: "clock.arrow.circlepath") }

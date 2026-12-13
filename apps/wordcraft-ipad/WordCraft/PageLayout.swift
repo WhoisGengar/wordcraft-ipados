@@ -43,10 +43,22 @@ struct PageLayout: Equatable, Sendable, Codable {
         get { showTotal == true }
         set { showTotal = newValue ? true : nil }
     }
+    var lineNumbers: Bool?
+    var uniqueCover: Bool?
+    var coverHeader: String?
+    var coverFooter: String?
+    var numberFrom: Int?
+    var numberStart: Int?
     var header = ""
     var footer = ""
 
     func bands(page: Int, total: Int) -> [(NSAttributedString, CGRect)] {
+        let cover = page == 1 && uniqueCover == true
+        let header = cover ? (coverHeader ?? "") : self.header
+        let footer = cover ? (coverFooter ?? "") : self.footer
+        let first = min(1000, max(1, numberFrom ?? 1))
+        let base = min(9999, max(1, numberStart ?? 1))
+        let pageNumber = page - first + base
         let y = margin / 2 - 7
         let bottom = bounds.height - margin / 2 - 7
         let reserved: CGFloat = totalEnabled ? 126 : 36
@@ -64,11 +76,11 @@ struct PageLayout: Equatable, Sendable, Codable {
         }
         add(header, CGRect(x: margin, y: y, width: bodySize.width, height: 15), .left)
         add(footer, CGRect(x: margin, y: bottom, width: available, height: 15), .left)
-        if numbered {
+        if numbered && page >= first && !cover {
             let width = footer.isEmpty ? bodySize.width : reserved - 2
             let label = totalEnabled
-                ? String(localized: "Page") + " " + String(page) + " " + String(localized: "of") + " " + String(total)
-                : String(page)
+                ? String(localized: "Page") + " " + String(pageNumber) + " " + String(localized: "of") + " " + String(total - first + base)
+                : String(pageNumber)
             add(label, CGRect(x: bounds.width - margin - width, y: bottom, width: width, height: 15),
                 footer.isEmpty ? .center : .right)
         }
@@ -80,7 +92,7 @@ struct PageLayout: Equatable, Sendable, Codable {
         return CGRect(origin: .zero, size: landscape ? CGSize(width: size.height, height: size.width) : size)
     }
 
-    enum RenderError: Error { case noProgress, attachment, tooLong }
+    enum RenderError: Error { case noProgress, attachment, tooLong, notes }
 
     // Always use the light appearance of the editor's paper, including in system dark mode.
     func render(_ document: RichDocument) throws -> PDFCopy {
@@ -106,8 +118,11 @@ struct PageLayout: Equatable, Sendable, Codable {
             storage.addLayoutManager(manager)
             manager.addTextContainer(container)
             defer { storage.removeLayoutManager(manager) }
+            container.prepareAnnotations()
             container.positionPictures()
             manager.ensureLayout(for: container)
+            let annotations = container.marginalia()
+            if container.noteOverflow { failure = RenderError.notes; return }
             let glyphs = manager.glyphRange(for: container)
             var starts = [0]
             manager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, glyphRange, stop in
@@ -138,7 +153,7 @@ struct PageLayout: Equatable, Sendable, Codable {
                         manager.drawGlyphs(forGlyphRange: lines, at: origin)
                     }
                     for picture in pictures where picture.block.model.flow != .behind { picture.draw(origin: origin) }
-                    for (string, frame) in bands(page: page, total: starts.count - 1) {
+                    for (string, frame) in bands(page: page, total: starts.count - 1) + (annotations[page - 1] ?? []) {
                         string.draw(in: frame)
                     }
                 }

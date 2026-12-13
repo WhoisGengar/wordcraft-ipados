@@ -29,6 +29,11 @@ enum PageBreak {
 // The insertion point after a trailing separator is an extra line fragment,
 // with no glyphs. It must start on the same sheet in the editor and the PDF.
 class PaperLayoutManager: NSLayoutManager {
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
+        paintFrames(glyphsToShow, origin: origin)
+        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+    }
+
     override func setExtraLineFragmentRect(_ fragmentRect: CGRect, usedRect: CGRect, textContainer: NSTextContainer) {
         var line = fragmentRect
         var used = usedRect
@@ -47,6 +52,9 @@ class PaperLayoutManager: NSLayoutManager {
 final class PaperContainer: NSTextContainer {
     var paper: PageLayout?
     var pictures: [FloatingPicture] = []
+    var anchors: [(NSRange, PaperNote)] = []
+    var noteArea: CGFloat = 0
+    var noteOverflow = false
     override var isSimpleRectangularTextContainer: Bool { false }
 
     override func lineFragmentRect(forProposedRect proposedRect: CGRect, at characterIndex: Int,
@@ -58,7 +66,7 @@ final class PaperContainer: NSTextContainer {
                 rect.origin.y = PageBreak.nextTop(rect.minY, pitch: paper.pitch)
             }
             let start = floor(rect.minY / paper.pitch) * paper.pitch
-            if rect.minY > start && rect.maxY > start + paper.bodySize.height {
+            if rect.minY > start && rect.maxY > start + paper.bodySize.height - noteArea {
                 rect.origin.y = start + paper.pitch
             }
         }
@@ -82,6 +90,7 @@ final class PaperTextView: UITextView {
     static let edge: CGFloat = 14
     private var sheets: [Int: CALayer] = [:]
     private var pictureLayers: [CALayer] = []
+    private var annotations: [Int: [(NSAttributedString, CGRect)]] = [:]
     private var dirty = true
 
     private func positionPictures() {
@@ -209,8 +218,15 @@ final class PaperTextView: UITextView {
         }
         if dirty {
             dirty = false
+            let container = textContainer as? PaperContainer
+            container?.prepareAnnotations()
             positionPictures()
             layoutManager.ensureLayout(for: textContainer)
+            if !annotations.isEmpty || paper.lineNumbers == true || container?.anchors.isEmpty == false {
+                annotations = container?.marginalia() ?? [:]
+                sheets.values.forEach { $0.removeFromSuperlayer() }
+                sheets.removeAll()
+            }
             let used = layoutManager.usedRect(for: textContainer)
             let end = max(used.maxY, layoutManager.extraLineFragmentRect.maxY)
             let count = 1 + paper.pageIndex(at: max(0, end - 0.01))
@@ -258,7 +274,7 @@ final class PaperTextView: UITextView {
             sheet.shadowOpacity = 0.14
             sheet.shadowPath = UIBezierPath(rect: sheet.bounds).cgPath
             sheet.zPosition = -1
-            for (string, frame) in paper.bands(page: index + 1, total: sheetCount) {
+            for (string, frame) in paper.bands(page: index + 1, total: sheetCount) + (annotations[index] ?? []) {
                 let band = CATextLayer()
                 band.string = string
                 let style = string.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
@@ -268,6 +284,7 @@ final class PaperTextView: UITextView {
                 default: band.alignmentMode = .left
                 }
                 band.contentsScale = traitCollection.displayScale
+                band.isWrapped = frame.height > 16
                 band.truncationMode = .end
                 band.frame = frame
                 sheet.addSublayer(band)
