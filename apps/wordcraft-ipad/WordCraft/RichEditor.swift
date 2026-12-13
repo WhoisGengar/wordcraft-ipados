@@ -4,6 +4,22 @@ import UIKit
 @MainActor
 final class EditingControls: ObservableObject {
     weak var view: UITextView?
+    @Published var paged = true
+    @Published var layout = PageLayout()
+    @Published private(set) var currentPage = 1
+    @Published private(set) var pageCount = 1
+
+    func showPage(_ page: Int, of count: Int) {
+        if currentPage != page { currentPage = page }
+        if pageCount != count { pageCount = count }
+    }
+
+    func go(to page: Int) {
+        guard let view, paged, (1...pageCount).contains(page) else { return }
+        let y = CGFloat(page - 1) * layout.pitch
+        let bottom = max(0, view.contentSize.height + view.contentInset.bottom - view.bounds.height)
+        view.setContentOffset(CGPoint(x: 0, y: min(y, bottom)), animated: true)
+    }
     @Published private(set) var isBold = false
     @Published private(set) var isItalic = false
     @Published private(set) var isUnderlined = false
@@ -139,19 +155,20 @@ final class EditingControls: ObservableObject {
 struct RichEditor: UIViewRepresentable {
     @Binding var document: RichDocument
     let controls: EditingControls
+    let paper: PageLayout?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(document: $document, controls: controls)
     }
 
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+    func makeUIView(context: Context) -> PaperTextView {
+        let view = PaperTextView.make()
+        view.didTurnPage = { [weak controls] page, count in controls?.showPage(page, of: count) }
         view.accessibilityLabel = String(localized: "Document text")
         view.allowsEditingTextAttributes = true
         view.isFindInteractionEnabled = true
         view.keyboardDismissMode = .interactive
         view.overrideUserInterfaceStyle = .light
-        view.backgroundColor = .white
         view.adjustsFontForContentSizeCategory = true
         view.attributedText = document.text
         if document.text.length == 0 {
@@ -163,16 +180,14 @@ struct RichEditor: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
-        let inset: CGFloat = context.environment.horizontalSizeClass == .regular ? 56 : 16
-        if view.textContainerInset.left != inset {
-            view.textContainerInset = UIEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
-        }
+    func updateUIView(_ view: PaperTextView, context: Context) {
+        view.configure(paper)
         view.isEditable = context.environment.isEnabled
         context.coordinator.document = $document
         // Replacing the storage on every keystroke disrupts composition and undo.
         guard view.markedTextRange == nil, !view.attributedText.isEqual(to: document.text) else { return }
         view.attributedText = document.text
+        view.invalidatePages()
         Task { @MainActor in controls.refresh() }
     }
 
@@ -187,11 +202,13 @@ struct RichEditor: UIViewRepresentable {
         }
 
         func textViewDidChange(_ textView: UITextView) {
+            (textView as? PaperTextView)?.invalidatePages(followCaret: true)
             document.wrappedValue = RichDocument(text: textView.attributedText)
             controls.refresh()
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
+            textView.setNeedsLayout()
             controls.refresh()
         }
     }

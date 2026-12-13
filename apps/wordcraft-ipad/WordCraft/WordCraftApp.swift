@@ -23,21 +23,27 @@ struct DocumentEditor: View {
     @State private var converting = false
     @State private var failure: String?
     @State private var confirmImport = false
-    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         VStack(spacing: 0) {
             EditorRibbon(controls: editing, statistics: $statistics, previewing: $previewing)
                 .fixedSize(horizontal: false, vertical: true)
-            RichEditor(document: $document, controls: editing)
-                .frame(maxWidth: 820)
-                .background(.white)
-                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
-                .padding(width == .regular ? 20 : 0)
-                .frame(maxWidth: .infinity)
-                .background(Color(uiColor: .systemGroupedBackground))
+            GeometryReader { area in
+                let paper = editing.paged ? editing.layout : nil
+                let width = paper.map { $0.bounds.width + 2 * PaperTextView.edge } ?? area.size.width
+                let scale = paper == nil ? 1 : max(0.1, min(1.15, area.size.width / width))
+                RichEditor(document: $document, controls: editing, paper: paper)
+                    .frame(width: width, height: area.size.height / scale)
+                    .scaleEffect(scale)
+                    .position(x: area.size.width / 2, y: area.size.height / 2)
+            }
+            .clipped()
+            .background(Color(white: 0.925))
             EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
         }
+            .toolbarBackground(Color(red: 0.10, green: 0.26, blue: 0.49), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .disabled(converting)
             .overlay {
                 if converting {
@@ -75,7 +81,8 @@ struct DocumentEditor: View {
                 }
             }
             .fullScreenCover(isPresented: $previewing) {
-                PagePreview(source: document, filename: fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft")
+                PagePreview(source: document, filename: fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft",
+                            layout: $editing.layout)
             }
             .confirmationDialog("Import DOCX as an editable RTF copy?", isPresented: $confirmImport,
                                 titleVisibility: .visible) {

@@ -1,4 +1,3 @@
-import CoreText
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -56,37 +55,47 @@ struct PageLayout: Equatable, Sendable {
         }
         guard !hasAttachment else { throw RenderError.attachment }
         try Task.checkCancellation()
-        let margin = CGFloat(marginMM) * 72 / 25.4
-        let body = bounds.insetBy(dx: margin, dy: margin)
-        let path = CGPath(rect: body, transform: nil)
         let renderer = UIGraphicsPDFRenderer(bounds: bounds)
         var failure: Error?
         var data = Data()
         UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
-            let framesetter = CTFramesetterCreateWithAttributedString(text as CFAttributedString)
+            // This TextKit stack belongs only to the export task. Use the same printable
+            // width and line placement as the editor, independent of screen zoom.
+            let storage = NSTextStorage(attributedString: text)
+            let manager = NSLayoutManager()
+            manager.allowsNonContiguousLayout = false
+            let container = PaperContainer(size: bodySize)
+            container.configure(paper: self, width: bodySize.width)
+            storage.addLayoutManager(manager)
+            manager.addTextContainer(container)
+            defer { storage.removeLayoutManager(manager) }
+            manager.ensureLayout(for: container)
+            let glyphs = manager.glyphRange(for: container)
+            var starts = [0]
+            manager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, glyphRange, stop in
+                let index = pageIndex(at: line.minY)
+                if Task.isCancelled { failure = CancellationError() }
+                if index >= 1000 { failure = RenderError.tooLong }
+                if line.height > bodySize.height { failure = RenderError.noProgress }
+                if failure != nil { stop.pointee = true; return }
+                while starts.count <= index { starts.append(glyphRange.location) }
+            }
+            guard failure == nil else { return }
+            if manager.extraLineFragmentTextContainer != nil {
+                let last = pageIndex(at: manager.extraLineFragmentRect.minY)
+                guard last < 1000 else { failure = RenderError.tooLong; return }
+                while starts.count <= last { starts.append(NSMaxRange(glyphs)) }
+            }
+            starts.append(NSMaxRange(glyphs))
             data = renderer.pdfData { context in
-                var offset = 0
-                var page = 0
-                repeat {
+                for page in 1..<starts.count {
                     if Task.isCancelled { failure = CancellationError(); return }
-                    guard page < 1000 else { failure = RenderError.tooLong; return }
-                    page += 1
                     context.beginPage()
-                    let cg = context.cgContext
-                    if text.length > 0 {
-                        let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: offset, length: 0), path, nil)
-                        let used = CTFrameGetVisibleStringRange(frame)
-                        guard used.location == offset, used.length > 0 else {
-                            failure = RenderError.noProgress
-                            return
-                        }
-                        cg.saveGState()
-                        cg.textMatrix = .identity
-                        cg.translateBy(x: 0, y: bounds.height)
-                        cg.scaleBy(x: 1, y: -1)
-                        CTFrameDraw(frame, cg)
-                        cg.restoreGState()
-                        offset += used.length
+                    let lines = NSRange(location: starts[page - 1], length: starts[page] - starts[page - 1])
+                    if lines.length > 0 {
+                        let origin = CGPoint(x: margin, y: margin - CGFloat(page - 1) * pitch)
+                        manager.drawBackground(forGlyphRange: lines, at: origin)
+                        manager.drawGlyphs(forGlyphRange: lines, at: origin)
                     }
                     if numbered {
                         let number = NSAttributedString(string: String(page), attributes: [
@@ -96,7 +105,7 @@ struct PageLayout: Equatable, Sendable {
                         number.draw(at: CGPoint(x: bounds.midX - size.width / 2,
                                                 y: bounds.height - (margin + size.height) / 2))
                     }
-                } while offset < text.length
+                }
             }
         }
         if let failure { throw failure }

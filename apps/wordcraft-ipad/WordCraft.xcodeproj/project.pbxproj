@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B1000000000000000000000B /* PagedEditor.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000010; };
 		B10000000000000000000009 /* PageLayout.swift */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E; };
 		B1000000000000000000000A /* PagePreview.swift */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000F; };
 		B10000000000000000000008 /* EditorRibbon.swift */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D; };
@@ -20,6 +21,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagedEditor.swift; sourceTree = "<group>"; };
 		F1000000000000000000000E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageLayout.swift; sourceTree = "<group>"; };
 		F1000000000000000000000F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagePreview.swift; sourceTree = "<group>"; };
 		F1000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorRibbon.swift; sourceTree = "<group>"; };
@@ -61,6 +63,7 @@
 				F1000000000000000000000D,
 				F1000000000000000000000E,
 				F1000000000000000000000F,
+				F10000000000000000000010,
 				F10000000000000000000003,
 				F10000000000000000000006,
 				F10000000000000000000007,
@@ -175,6 +178,7 @@
 				B10000000000000000000008,
 				B10000000000000000000009,
 				B1000000000000000000000A,
+				B1000000000000000000000B,
 				B10000000000000000000003,
 				B10000000000000000000004,
 				B10000000000000000000005,

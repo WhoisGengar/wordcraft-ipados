@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 private enum RibbonPage: CaseIterable {
-    case home, insert, layout, review
+    case home, insert, layout, review, view
 
     var title: String {
         switch self {
@@ -10,6 +10,7 @@ private enum RibbonPage: CaseIterable {
         case .insert: return String(localized: "Insert")
         case .layout: return String(localized: "Layout")
         case .review: return String(localized: "Review")
+        case .view: return String(localized: "View")
         }
     }
 }
@@ -36,6 +37,7 @@ struct EditorRibbon: View {
                             } label: {
                                 Text(verbatim: item.title)
                                     .font(.subheadline.weight(active ? .bold : .medium))
+                                    .foregroundStyle(active ? Color.accentColor : Color.primary)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
@@ -67,6 +69,7 @@ struct EditorRibbon: View {
                         case .insert: insert
                         case .layout: layout
                         case .review: review
+                        case .view: viewOptions
                         }
                     }
                     .frame(minHeight: 44)
@@ -118,7 +121,29 @@ struct EditorRibbon: View {
         .accessibilityValue(Text(verbatim: value))
     }
 
+    private func group<Content: View>(_ name: LocalizedStringKey,
+                                      @ViewBuilder _ items: () -> Content) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 2) { items() }
+            Text(name).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 4)
+    }
+
     @ViewBuilder private var home: some View {
+        group("Font family") { fontMenus }
+        Divider().frame(height: 52)
+        group("Formatting") { formats }
+        Divider().frame(height: 52)
+        group("Paragraph") { alignments }
+        Divider().frame(height: 52)
+        group("Editing") {
+            action("Find", "magnifyingglass") { controls.find() }
+            action("Replace", "arrow.left.arrow.right") { controls.find(replace: true) }
+        }
+    }
+
+    @ViewBuilder private var fontMenus: some View {
         Menu {
             ForEach(Self.families, id: \.self) { family in
                 Button(family) { controls.setFamily(family) }
@@ -135,7 +160,9 @@ struct EditorRibbon: View {
         } label: {
             field(String(Int(controls.fontSize.rounded())), label: "Font size", width: 64)
         }
-        Divider().frame(height: 28).padding(.horizontal, 6)
+    }
+
+    @ViewBuilder private var formats: some View {
         action("Bold", "bold", selected: controls.isBold) { controls.bold() }.keyboardShortcut("b")
         action("Italic", "italic", selected: controls.isItalic) { controls.italic() }.keyboardShortcut("i")
         action("Underline", "underline", selected: controls.isUnderlined) { controls.underline() }.keyboardShortcut("u")
@@ -150,8 +177,6 @@ struct EditorRibbon: View {
             Label("Font color", systemImage: "paintpalette").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
         .help("Font color")
-        Divider().frame(height: 28).padding(.horizontal, 6)
-        alignments
     }
 
     @ViewBuilder private var alignments: some View {
@@ -170,6 +195,24 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var layout: some View {
+        Menu {
+            Picker("Paper size", selection: $controls.layout.paper) {
+                ForEach(PageLayout.Paper.allCases, id: \.self) { paper in
+                    Text(verbatim: paper.rawValue).tag(paper)
+                }
+            }
+            Picker("Orientation", selection: $controls.layout.landscape) {
+                Text("Portrait").tag(false)
+                Text("Landscape").tag(true)
+            }
+            Picker("Margins", selection: $controls.layout.marginMM) {
+                ForEach([10, 15, 20, 25, 30], id: \.self) { value in
+                    Text(verbatim: String(value) + " mm").tag(value)
+                }
+            }
+            Toggle("Page numbers", isOn: $controls.layout.numbered)
+        } label: { Label("Page setup", systemImage: "doc") }
+        .padding(.horizontal, 8)
         Button("Print preview", systemImage: "doc.text.magnifyingglass") { previewing = true }
             .frame(minHeight: 44)
             .padding(.horizontal, 8)
@@ -192,6 +235,18 @@ struct EditorRibbon: View {
             }
         } label: { Label("Space after paragraph", systemImage: "paragraphsign") }
         .padding(.horizontal, 10)
+    }
+
+    @ViewBuilder private var viewOptions: some View {
+        Picker("View", selection: $controls.paged) {
+            Text("Print layout").tag(true)
+            Text("Draft").tag(false)
+        }
+        .pickerStyle(.segmented)
+        .fixedSize()
+        .padding(.horizontal, 8)
+        Button("Print preview", systemImage: "doc.text.magnifyingglass") { previewing = true }
+            .padding(.horizontal, 8)
     }
 
     @ViewBuilder private var insert: some View {
@@ -234,6 +289,25 @@ struct EditorStatus: View {
     var body: some View {
         let counts = needsBackgroundCount ? longTextCounts : document_counts(text)
         HStack {
+            if controls.paged {
+                Menu {
+                    Button("First page") { controls.go(to: 1) }
+                    Button("Previous page") { controls.go(to: controls.currentPage - 1) }
+                        .disabled(controls.currentPage <= 1)
+                    Button("Next page") { controls.go(to: controls.currentPage + 1) }
+                        .disabled(controls.currentPage >= controls.pageCount)
+                    Button("Last page") { controls.go(to: controls.pageCount) }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Page")
+                        Text(verbatim: String(controls.currentPage))
+                        Text("of")
+                        Text(verbatim: String(controls.pageCount))
+                    }
+                    .frame(minHeight: 44)
+                }
+                Divider().frame(height: 18)
+            }
             Button { statistics = true } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "text.alignleft")
@@ -248,12 +322,23 @@ struct EditorStatus: View {
             }
             .keyboardShortcut("w", modifiers: [.command, .option])
             Spacer()
+            Button {
+                controls.paged.toggle()
+            } label: {
+                Image(systemName: controls.paged ? "doc.text" : "text.justify")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
+            .help(controls.paged ? Text("Switch to draft") : Text("Switch to print layout"))
+            .keyboardShortcut("d", modifiers: [.command, .option])
             Button("Find", systemImage: "magnifyingglass") { controls.find() }
+                .labelStyle(.iconOnly)
+                .help("Find")
                 .keyboardShortcut("f")
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
         }
         .font(.subheadline)
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 10)
         .background(.bar)
         .task(id: text) {
             // Avoid counting the full document on the UI thread after every keystroke.

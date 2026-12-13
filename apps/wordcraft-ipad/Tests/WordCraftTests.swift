@@ -10,6 +10,97 @@ private final class TestTextView: UITextView {
 }
 
 final class WordCraftTests: XCTestCase {
+    @MainActor
+    func testTypingFlowsAcrossSheetsAndDeletionRemovesEmptySheets() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let editor = NavigationStack {
+            DocumentEditor(document: .constant(RichDocument()), fileURL: nil)
+                .navigationTitle("Seitenwechsel")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        window.rootViewController = UIHostingController(rootView: editor)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while descendant(PaperTextView.self, in: window) == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let view = try XCTUnwrap(descendant(PaperTextView.self, in: window))
+        view.becomeFirstResponder()
+        view.insertText("Erste Zeile")
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.sheetCount, 1)
+        let lines = (1...90).map { "Absatz \($0) auf der Reise durch die Alpen." }.joined(separator: "\n")
+        view.insertText("\n" + lines)
+        view.layoutIfNeeded()
+        let layout = PageLayout()
+        XCTAssertGreaterThan(view.sheetCount, 1)
+        let manager = view.layoutManager
+        let glyphs = manager.glyphRange(for: view.textContainer)
+        var firstLines: [Int: String] = [:]
+        manager.enumerateLineFragments(forGlyphRange: glyphs) { line, _, _, range, _ in
+            let sheet = layout.pageIndex(at: line.minY)
+            let top = CGFloat(sheet) * layout.pitch
+            XCTAssertGreaterThanOrEqual(line.minY, top - 0.1)
+            XCTAssertLessThanOrEqual(line.maxY, top + layout.bodySize.height + 0.1)
+            if firstLines[sheet] == nil {
+                let chars = manager.characterRange(forGlyphRange: range, actualGlyphRange: nil)
+                firstLines[sheet] = view.textStorage.attributedSubstring(from: chars).string.trimmingCharacters(in: .newlines)
+            }
+        }
+        XCTAssertEqual(firstLines.count, view.sheetCount)
+        let pdf = try XCTUnwrap(PDFDocument(data: layout.render(RichDocument(text: view.attributedText)).data))
+        XCTAssertEqual(pdf.pageCount, view.sheetCount)
+        for (index, line) in firstLines {
+            XCTAssertTrue(pdf.page(at: index)?.string?.contains(line) == true, line)
+        }
+        view.selectedRange = NSRange(location: 0, length: view.textStorage.length)
+        view.insertText("Ein kurzer Absatz")
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.sheetCount, 1)
+        XCTAssertEqual(view.text, "Ein kurzer Absatz")
+    }
+
+    @MainActor
+    func testScrollAcrossPageBoundary() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let text = NSMutableAttributedString(string: "Entlang der Küste\n\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 26)])
+        let body = "Der Weg vom Hafen führt über die Dünen zum Leuchtturm. Auf der anderen Seite der Bucht zieht ein Segelboot vorbei."
+        for day in 1...14 {
+            text.append(NSAttributedString(string: "Etappe \(day)\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 18)]))
+            text.append(NSAttributedString(string: body + "\n\n", attributes: [.font: UIFont.systemFont(ofSize: 16)]))
+        }
+        let editor = NavigationStack {
+            DocumentEditor(document: .constant(RichDocument(text: text)), fileURL: nil)
+                .navigationTitle("Küstenwanderung")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        window.rootViewController = UIHostingController(rootView: editor)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while (descendant(PaperTextView.self, in: window)?.sheetCount ?? 0) < 2 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let view = try XCTUnwrap(descendant(PaperTextView.self, in: window))
+        XCTAssertGreaterThan(view.sheetCount, 1)
+        view.setContentOffset(CGPoint(x: 0, y: PageLayout().pitch - view.bounds.height * 0.42), animated: false)
+        view.layoutIfNeeded()
+        await Task.yield()
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Seitenwechsel"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTAssertEqual(view.text, text.string)
+    }
+
     func testSelectableTextAcrossPDFPages() throws {
         let lines = (1...145).map { "Absatz \($0) am Meer" }
         let text = NSAttributedString(string: lines.joined(separator: "\n"), attributes: [.font: UIFont.systemFont(ofSize: 15)])
@@ -57,7 +148,8 @@ final class WordCraftTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
-        window.rootViewController = UIHostingController(rootView: PagePreview(source: RichDocument(text: text), filename: "Ausflug"))
+        window.rootViewController = UIHostingController(rootView: PagePreview(source: RichDocument(text: text), filename: "Ausflug",
+                                                                           layout: .constant(PageLayout())))
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         let deadline = ContinuousClock.now + .seconds(15)

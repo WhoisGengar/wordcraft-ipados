@@ -7,7 +7,7 @@ struct PagePreview: View {
     let source: RichDocument
     let filename: String
     @Environment(\.dismiss) private var dismiss
-    @State private var layout = PageLayout()
+    @Binding var layout: PageLayout
     @State private var preview: Preview?
     @State private var failure: String?
     @State private var exporting = false

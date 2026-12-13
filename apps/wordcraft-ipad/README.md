@@ -53,7 +53,21 @@ Für einen Test auf deinem eigenen iPad verbindest du es mit dem Mac und wählst
 Ausführungsziel. Wähle im App-Ziel **WordCraft** unter **Signing & Capabilities** dein Entwicklungsteam
 aus. Trage unter **Bundle Identifier** eine für dein Team verfügbare App-Kennung ein. Drücke dann **⌘R**.
 
-## Das Menüband in Version 0.3 verwenden
+## Auf Papierseiten schreiben
+
+Version 0.4 öffnet den Editor im Seitenlayout mit A4 im Hochformat und 20 mm Rand. Wenn du das
+Seitenende erreichst, läuft der Text automatisch auf dem nächsten Blatt weiter. Markiere und
+lösche über die Blattgrenze hinweg wie in einem einzigen Text. Die grauen Abstände zwischen den
+Blättern sind keine Leerzeilen. Tippe unten auf die Seitenangabe, um zu blättern.
+
+Unter **Layout → Seite einrichten** wählst du Papierformat, Ausrichtung, Ränder und Seitenzahlen.
+Die Druckvorschau verwendet dieselben Einstellungen. Sie gelten für das geöffnete Fenster und
+werden beim Schließen nicht in der RTF-Datei gespeichert.
+
+In einem schmalen Fenster kannst du mit **Ansicht → Entwurf** die ganze Breite zum Schreiben
+nutzen. Mit **Ansicht → Seitenlayout** siehst du die Blätter wieder.
+
+## Das Menüband in Version 0.4 verwenden
 
 Tippe mit dem Finger oder klicke mit der Maus oder dem Trackpad auf einen Reiter. Du kannst
 während der Arbeit zwischen den Eingabegeräten wechseln. In einem schmalen Fenster wischst du
@@ -65,6 +79,7 @@ die Reiter oder die Befehle seitlich. Mit dem Pfeil rechts blendest du das Menü
 | Einfügen | Datum, Uhrzeit, Sonderzeichen und geschützte Leerzeichen einsetzen |
 | Layout | Druckvorschau öffnen, Absätze ausrichten, Einzüge und Abstände ändern |
 | Überprüfen | Suchen, Ersetzen und Wörter zählen |
+| Ansicht | Zwischen Seitenlayout und fortlaufendem Entwurf wechseln, Druckvorschau öffnen |
 
 Markiere zuerst die Wörter, deren Schrift du ändern möchtest. Ohne Auswahl wirkt die Änderung
 auf den Text, den du als Nächstes eingibst. Absatzbefehle wirken auf den ganzen aktuellen Absatz
@@ -92,6 +107,7 @@ Mit **Suchen** findest du Textstellen im Dokument.
 | Suchen | ⌘F |
 | Menüband ein- oder ausblenden | ⌥⌘R |
 | Wörter zählen | ⌥⌘W |
+| Seitenlayout oder Entwurf | ⌥⌘D |
 | Rückgängig | ⌘Z |
 | Wiederholen | ⇧⌘Z |
 | DOCX-Kopie exportieren | ⇧⌘E |
@@ -108,8 +124,8 @@ Mit **Suchen** findest du Textstellen im Dokument.
    Unten links steht die Gesamtzahl der Seiten.
 4. Wähle **PDF sichern** und einen Ordner in der App „Dateien“. Mit dem Druckersymbol öffnest
    du den Druckdialog von iPadOS. Zum Drucken benötigst du einen erreichbaren AirPrint-Drucker.
-5. Über **Fertig** kommst du zurück zum Text. Die Einstellungen gelten für diese Vorschau.
-   Sie ändern weder die RTF-Datei noch deine DOCX-Kopie.
+5. Über **Fertig** kommst du zurück zum Text. Die gewählten Einstellungen siehst du auch im
+   Seitenlayout. Sie ändern weder die RTF-Datei noch deine DOCX-Kopie.
 
 WordCraft verwendet die Schriften und den Textsatz des iPads. Prüfe deshalb Seitenumbrüche
 vor der Ausgabe. Bei eingebetteten Objekten oder über 1.000 Seiten stoppt die PDF-Erstellung.
@@ -147,6 +163,7 @@ Er prüft Absätze, Umlaute, Schriftgrößen, Fettdruck, die deutsche VoiceOver-
 Fehlermeldung bei einer beschädigten DOCX-Datei. Weitere Tests prüfen das Zählen von mehrsprachigem
 Text sowie Schriftgrößen, Absatzgrenzen und Rückgängig/Wiederholen bei gemischten Formatierungen.
 Die PDF-Tests prüfen die Lesereihenfolge über mehrere Seiten, Hoch- und Querformat, leere Seiten,
-Seitenzahlen und die Anzeige des Dokuments. Unter **Artifacts → WordCraft-iPad-Test**
+Seitenzahlen und die Anzeige des Dokuments. Der Editor-Test vergleicht den Seitenanfang mit dem
+PDF, prüft die Seitenränder und löscht über mehrere Blätter hinweg. Unter **Artifacts → WordCraft-iPad-Test**
 findest du Bildschirmfotos, eine Beispiel-PDF und die Testergebnisse. Die Dateiauswahl, die Installation
 und das automatische Speichern auf deinem iPad prüfst du mit den Schritten oben.
