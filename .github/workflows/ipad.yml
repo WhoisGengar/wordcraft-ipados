@@ -14,6 +14,64 @@ permissions:
   contents: read
 
 jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_DEV_OPT_LEVEL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Simulator für iPadOS 27 auswählen
+        run: |
+          if [[ -d /Applications/Xcode_27.2.app ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          rustup target add aarch64-apple-ios-sim
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
+          python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, os, sys
+          with open(sys.argv[1]) as f:
+              devices = json.load(f)["devices"]
+          ipads = [(runtime, d) for runtime, entries in devices.items() if ".iOS-27-" in runtime
+                   for d in entries if d["name"].startswith("iPad")]
+          runtime, device = max(ipads, key=lambda pair: ("Air 11" in pair[1]["name"], pair[0]))
+          print(runtime, device["name"])
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              print("IPAD_ID=" + device["udid"], file=f)
+          PY
+
+      - name: Editor und DOCX-Austausch auf Deutsch testen
+        run: |
+          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
+            -scheme WordCraft -configuration Debug \
+            -destination "platform=iOS Simulator,id=$IPAD_ID" \
+            -derivedDataPath "$RUNNER_TEMP/Simulator" \
+            -resultBundlePath "$RUNNER_TEMP/WordCraft.xcresult" \
+            -parallel-testing-enabled NO -testLanguage de -testRegion DE test
+
+      - name: Testergebnisse und Bildschirmfoto auslesen
+        if: always()
+        run: |
+          result="$RUNNER_TEMP/WordCraft.xcresult"
+          test -d "$result" || exit 0
+          mkdir -p "$RUNNER_TEMP/Test"
+          xcrun xcresulttool get test-results summary --path "$result" > "$RUNNER_TEMP/Test/Ergebnis.json"
+          xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/Test/Bilder"
+
+      - name: Testbericht bereitstellen
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WordCraft-iPad-Test
+          path: ${{ runner.temp }}/Test
+          retention-days: 14
+
   ipad:
     runs-on: xcode-27
     timeout-minutes: 45
