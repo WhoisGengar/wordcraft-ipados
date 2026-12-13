@@ -27,6 +27,7 @@ struct DocumentEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             EditorRibbon(controls: editing, statistics: $statistics)
+                .fixedSize(horizontal: false, vertical: true)
             RichEditor(document: $document, controls: editing)
                 .frame(maxWidth: 820)
                 .background(.white)

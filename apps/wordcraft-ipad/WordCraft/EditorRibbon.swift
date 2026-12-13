@@ -48,6 +48,7 @@ struct EditorRibbon: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .fixedSize(horizontal: false, vertical: true)
                 action("Undo", "arrow.uturn.backward") { controls.undo() }
                 action("Redo", "arrow.uturn.forward") { controls.redo() }
                 action(collapsed ? "Show ribbon" : "Hide ribbon", collapsed ? "chevron.down" : "chevron.up") {
@@ -68,9 +69,11 @@ struct EditorRibbon: View {
                         }
                     }
                     .frame(minHeight: 44)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .id(page)
                 .background(Color(uiColor: .systemBackground))
             }
@@ -131,7 +134,7 @@ struct EditorRibbon: View {
         } label: {
             field(String(Int(controls.fontSize.rounded())), label: "Font size", width: 64)
         }
-        Divider().padding(.horizontal, 6)
+        Divider().frame(height: 28).padding(.horizontal, 6)
         action("Bold", "bold", selected: controls.isBold) { controls.bold() }.keyboardShortcut("b")
         action("Italic", "italic", selected: controls.isItalic) { controls.italic() }.keyboardShortcut("i")
         action("Underline", "underline", selected: controls.isUnderlined) { controls.underline() }.keyboardShortcut("u")
@@ -146,7 +149,7 @@ struct EditorRibbon: View {
             Label("Font color", systemImage: "paintpalette").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
         .help("Font color")
-        Divider().padding(.horizontal, 6)
+        Divider().frame(height: 28).padding(.horizontal, 6)
         alignments
     }
 
@@ -167,7 +170,7 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var layout: some View {
         alignments
-        Divider().padding(.horizontal, 6)
+        Divider().frame(height: 28).padding(.horizontal, 6)
         action("Decrease indent", "decrease.indent") { controls.indent(by: -24) }
         action("Increase indent", "increase.indent") { controls.indent(by: 24) }
         Menu {

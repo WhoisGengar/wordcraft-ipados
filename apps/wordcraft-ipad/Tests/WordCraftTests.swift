@@ -114,6 +114,9 @@ final class WordCraftTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
 
+        // The toolbar must size itself to its controls, leaving most of this iPad to the document.
+        XCTAssertGreaterThan(view.bounds.height, window.bounds.height / 2)
+
         let body = (rendered.string as NSString).range(of: "Samstag")
         guard body.location != NSNotFound else { return XCTFail("Absatz fehlt") }
         let headingFont = try XCTUnwrap(rendered.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
