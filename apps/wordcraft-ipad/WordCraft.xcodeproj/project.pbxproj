@@ -236,6 +236,9 @@
 		C20000000000000000000005 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(CONFIGURATION_TEMP_DIR)/WordCraft.build/DerivedSources/WordCraftRust");
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
@@ -251,6 +254,9 @@
 		C20000000000000000000006 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(CONFIGURATION_TEMP_DIR)/WordCraft.build/DerivedSources/WordCraftRust");
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
