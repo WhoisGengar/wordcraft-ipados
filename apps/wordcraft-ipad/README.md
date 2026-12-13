@@ -4,6 +4,33 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## Direkt von 1.2 auf 1.6 aktualisieren
+
+Schließe deine Dokumente, sichere wichtige Dateien und lasse die vorhandene App installiert.
+Öffne AltServer auf dem Windows-Laptop. Wähle auf dem verbundenen iPad in AltStore Classic
+unter **My Apps → +** die neue **WordCraft.ipa** mit demselben Apple Account aus.
+Deine bisherige Testliste bleibt unter **Datei → Testliste 1.2** erreichbar. Für das Update
+gibt es unter **Datei → Testliste 1.6** eine eigene Liste mit 16 Schritten. Kopiere am Schluss
+den Bericht. Die App verschickt ihn nicht selbst.
+
+- **Start → Listen** bietet Aufzählungen und Nummerierungen. Markiere dafür mehrere Absätze
+  oder beginne in einer leeren Zeile. Mit der Eingabetaste am Zeilenende schreibst du die
+  Liste weiter. Drücke sie in einem leeren Listenpunkt erneut, um die Liste zu beenden.
+  Die Tastenkürzel im Startmenü sind **⌘⇧8** und **⌘⇧7**. Listenzeichen sind bearbeitbarer
+  Text. DOCX erhält die sichtbaren Zeichen. Um nach Einfügungen durchgehend neu zu nummerieren,
+  markiere die ganze Liste und wähle erneut **Nummerierung**.
+- **Start → Textwerkzeuge (Aa)** ändert die Groß- und Kleinschreibung deiner Auswahl,
+  vergrößert oder verkleinert die Schrift schrittweise und entfernt Zeichenformatierungen.
+  Kommentare und Absatzausrichtung bleiben erhalten. Aus ß wird in Großbuchstaben SS.
+  Mit **Rückgängig** bekommst du die ursprüngliche Schreibweise zurück.
+- **Tabelle bearbeiten** öffnet die Tabelle nach dem Auswählen. Die Zeilennummern und
+  Spaltenbuchstaben bieten Einfügen und Löschen direkt an dieser Stelle. Die Buchstaben
+  bieten zusätzlich eine Sortierung. Sie verschiebt ganze Zeilen, belässt eine hervorgehobene
+  Kopfzeile oben und leere Werte unten. Die Tabelle hat höchstens zehn Zeilen und sechs Spalten.
+  Die letzte Menüaktion kannst du vor der nächsten Eingabe mit **Tabellenänderung rückgängig**
+  aufheben. **Abbrechen** verwirft alle Änderungen im Dialog. Nach **Übernehmen** macht
+  **Rückgängig** die gesamte Bearbeitung rückgängig.
+
 ## Korrekturen in Version 0.8.1
 
 - Beim Schreiben zählt der freie Platz unter dem Text zur Blattfläche. Die App hält die

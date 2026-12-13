@@ -183,6 +183,18 @@ struct EditorRibbon: View {
         Divider().frame(height: 52)
         group("Formatting") { formats }
         Divider().frame(height: 52)
+        group("Lists") {
+            Menu {
+                Button("Bulleted list", systemImage: "list.bullet") { controls.list(.bullet) }
+                    .keyboardShortcut("8", modifiers: [.command, .shift])
+                Button("Numbered list", systemImage: "list.number") { controls.list(.number) }
+                    .keyboardShortcut("7", modifiers: [.command, .shift])
+                Button("Remove list markers", systemImage: "text.alignleft") { controls.list(.none) }
+                Text("Markers are editable text. Press Return twice to finish.")
+            } label: { Label("Lists", systemImage: "list.bullet").labelStyle(.iconOnly).frame(width: 50, height: 44) }
+            .help("Lists")
+        }
+        Divider().frame(height: 52)
         group("Paragraph") { alignments }
         Divider().frame(height: 52)
         group("Editing") {
@@ -233,6 +245,16 @@ struct EditorRibbon: View {
             Label("Highlight", systemImage: "highlighter").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
         .help("Highlight")
+        Menu {
+            Button("Increase font size", systemImage: "plus") { controls.stepSize(1) }
+            Button("Decrease font size", systemImage: "minus") { controls.stepSize(-1) }
+            Divider()
+            Button("Uppercase") { controls.changeCase(upper: true) }.disabled(controls.selectionLength == 0)
+            Button("Lowercase") { controls.changeCase(upper: false) }.disabled(controls.selectionLength == 0)
+            Divider()
+            Button("Clear character formatting", systemImage: "eraser") { controls.clearCharacterStyle() }
+        } label: { Label("Text tools", systemImage: "textformat").labelStyle(.iconOnly).frame(width: 44, height: 44) }
+        .help("Text tools")
     }
 
     @ViewBuilder private var alignments: some View {
@@ -348,7 +370,10 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 1.2", systemImage: "checklist") { controls.panel = .checklist }
+            Button("Test checklist 1.6", systemImage: "checklist") { controls.panel = .checklist }
+                .foregroundStyle(Color.accentColor).fontWeight(.semibold)
+                .padding(.horizontal, 8).frame(minHeight: 44)
+            Button("Test checklist 1.2", systemImage: "clock.arrow.circlepath") { controls.panel = .previousChecklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
         }

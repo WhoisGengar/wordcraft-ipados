@@ -753,21 +753,185 @@ extension WordCraftTests {
     }
 
     @MainActor
-    func testGermanChecklistIsVisibleOnIPad() async throws {
+    func testListSwitchPreservesCommentsAndSkipsObjects() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        let text = NSMutableAttributedString(string: "Brot 🥖\n")
+        text.append(NSAttributedString(attachment: try BlockAttachment(.newTable)))
+        text.append(NSAttributedString(string: "\nÄpfel"))
+        view.attributedText = text
+        XCTAssertTrue(controls.annotate(NSRange(location: 0, length: 4), quote: "Brot", note: ReviewNote(body: "Zwei")))
+        view.selectedRange = NSRange(location: 0, length: text.length)
+        controls.list(.bullet)
+        XCTAssertEqual(view.text, "• Brot 🥖\n\u{fffc}\n• Äpfel")
+        controls.list(.number)
+        XCTAssertEqual(view.text, "1.\tBrot 🥖\n\u{fffc}\n2.\tÄpfel")
+        XCTAssertEqual(Annotation.all(in: view.textStorage).first?.quote, "Brot")
+        controls.list(.none)
+        XCTAssertEqual(view.text, text.string)
+        XCTAssertEqual(controls.objects().first?.model.cells, DocumentObject.newTable.cells)
+    }
+
+    @MainActor
+    func testListContinuationExitAndUndo() {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.text = "1. Januar"
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        XCTAssertFalse(controls.continueList(at: view.selectedRange))
+        view.text = "9.\tÄpfel"
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        XCTAssertTrue(controls.continueList(at: view.selectedRange))
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "9.\tÄpfel\n10.\t")
+        view.history.beginUndoGrouping()
+        XCTAssertTrue(controls.continueList(at: view.selectedRange))
+        view.history.endUndoGrouping()
+        XCTAssertEqual(view.text, "9.\tÄpfel\n")
+        controls.undo()
+        XCTAssertEqual(view.text, "9.\tÄpfel\n10.\t")
+    }
+
+    @MainActor
+    func testListStartsOnEmptyParagraphAndKeepsCaretAfterMarker() {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.text = "Vorher\n"
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        controls.list(.bullet)
+        XCTAssertEqual(view.text, "Vorher\n• ")
+        XCTAssertEqual(view.selectedRange.location, view.textStorage.length)
+        controls.list(.none)
+        XCTAssertEqual(view.text, "Vorher\n")
+    }
+
+    @MainActor
+    func testListTextInRTFAndDOCX() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "Brot\nÄpfel", attributes: [.font: UIFont.systemFont(ofSize: 17)])
+        view.selectedRange = NSRange(location: 0, length: view.textStorage.length)
+        controls.list(.number)
+        let source = RichDocument(text: view.attributedText)
+        let rtf = try RichDocument(rtf: source.rtf())
+        XCTAssertEqual(rtf.text.string, view.text)
+        let file = try temporaryCopy(DocumentExchange.export(rtf).data)
+        let copy = try DocumentExchange.readCopy(from: file)
+        XCTAssertEqual(copy.text.string.filter { !$0.isWhitespace }, "1.Brot2.Äpfel")
+    }
+
+    @MainActor
+    func testCaseExpansionDoesNotMoveCommentOntoAdjacentWord() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        view.attributedText = NSAttributedString(string: "Straße 🚲", attributes: [
+            .paragraphStyle: style, .font: UIFont.boldSystemFont(ofSize: 22), .backgroundColor: UIColor.yellow
+        ])
+        let anchor = (view.text as NSString).range(of: "Straße")
+        XCTAssertTrue(controls.annotate(anchor, quote: "Straße", note: ReviewNote(body: "Ort")))
+        controls.changeCase(upper: true)
+        XCTAssertEqual(view.text, "STRASSE 🚲")
+        XCTAssertEqual(view.selectedRange.length, "STRASSE".utf16.count)
+        controls.stepSize(1)
+        let font = view.textStorage.attribute(.font, at: 0, effectiveRange: nil) as? UIFont
+        XCTAssertEqual(font?.pointSize, 23)
+        controls.clearCharacterStyle()
+        XCTAssertNil(view.textStorage.attribute(.backgroundColor, at: 0, effectiveRange: nil))
+        XCTAssertNotNil(view.textStorage.attribute(.backgroundColor, at: 8, effectiveRange: nil))
+        XCTAssertEqual(Annotation.all(in: view.textStorage).first?.quote, "STRASSE")
+        let kept = view.textStorage.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        XCTAssertEqual(kept?.alignment, .center)
+    }
+
+    func testEditsInMiddleOfTableKeepAdjacentCellsAndRespectLimits() {
+        var table = DocumentObject(cells: [["A","B"],["1","2"]])
+        let old = table
+        XCTAssertTrue(table.editTable(.insertColumn(1)))
+        XCTAssertTrue(table.editTable(.insertRow(1)))
+        XCTAssertEqual(table.cells, [["A","","B"],["","",""],["1","","2"]])
+        XCTAssertTrue(table.editTable(.removeRow(1)))
+        XCTAssertTrue(table.editTable(.removeColumn(1)))
+        XCTAssertEqual(table, old)
+        var small = DocumentObject(cells: [["A"]])
+        XCTAssertFalse(small.editTable(.removeColumn(0)))
+        XCTAssertFalse(small.editTable(.removeRow(0)))
+        var full = DocumentObject(cells: Array(repeating: Array(repeating: "Wert", count: 6), count: 10))
+        XCTAssertFalse(full.editTable(.insertRow(2)))
+        XCTAssertFalse(full.editTable(.insertColumn(1)))
+        XCTAssertTrue(full.valid)
+    }
+
+    func testTableSortMovesRowsTogetherAndLeavesBlanksLast() {
+        var table = DocumentObject(cells: [["Nr","Ort"],["10","Bonn"],["","Köln"],["2","Kiel"],["2","Ulm"]])
+        XCTAssertTrue(table.editTable(.sort(column: 0, ascending: true)))
+        XCTAssertEqual(table.cells?.map { $0[1] }, ["Ort","Kiel","Ulm","Bonn","Köln"])
+        XCTAssertTrue(table.editTable(.sort(column: 0, ascending: false)))
+        XCTAssertEqual(table.cells?.map { $0[1] }, ["Ort","Bonn","Kiel","Ulm","Köln"])
+        table.head = false
+        XCTAssertTrue(table.editTable(.sort(column: 1, ascending: true)))
+        XCTAssertEqual(table.cells?.first, ["10","Bonn"])
+    }
+
+    @MainActor
+    func testTableGridAppearsInEditor() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
-        window.rootViewController = UIHostingController(rootView: TestChecklist())
+        let table = DocumentObject(cells: [["Station","Uhrzeit","Treffpunkt"],["Bahnhof","07:00","Gleis 1"],
+                                            ["Fähre","09:15","Am Kai"],["Strand","12:00","Alter Steg"]])
+        let editor = ObjectEditor(controls: EditingControls(), target: nil, model: table)
+        window.rootViewController = UIHostingController(rootView: editor)
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(650))
-        let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
-        XCTAssertEqual(navigation.topItem?.title, "Testliste 1.2")
+        let field = try XCTUnwrap(descendant(UITextField.self, in: window))
+        XCTAssertFalse(field.bounds.isEmpty)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = "Testliste"
+        attachment.name = "Tabelle"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testGermanChecklistIsVisibleOnIPad() async throws {
+        try await checkListScreen(previous: true, expected: "Testliste 1.2")
+    }
+
+    @MainActor
+    func testCurrentChecklistIsVisibleOnIPad() async throws {
+        try await checkListScreen(previous: false, expected: "Testliste 1.6")
+    }
+
+    @MainActor
+    private func checkListScreen(previous: Bool, expected: String) async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: TestChecklist(previous: previous))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(650))
+        let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
+        XCTAssertEqual(navigation.topItem?.title, expected)
+        XCTAssertTrue(TestProgress().report(previous: true).contains("WordCraft 1.2"))
+        XCTAssertTrue(TestProgress().report.contains("WordCraft 1.6"))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = previous ? "Vorversion" : "Testliste"
         attachment.lifetime = .keepAlways
         add(attachment)
     }

@@ -93,6 +93,13 @@ final class EditingControls: ObservableObject {
         change(.font) { ($0 as? UIFont ?? .preferredFont(forTextStyle: .body)).withSize(size) }
     }
 
+    func stepSize(_ delta: CGFloat) {
+        change(.font) { current in
+            let font = current as? UIFont ?? UIFont.preferredFont(forTextStyle: .body)
+            return font.withSize(min(96, max(8, font.pointSize + delta)))
+        }
+    }
+
     func setFamily(_ family: String) {
         change(.font) { current in
             let old = current as? UIFont ?? .preferredFont(forTextStyle: .body)
@@ -295,6 +302,7 @@ struct RichEditor: UIViewRepresentable {
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             (textView as? PaperTextView)?.rememberViewport()
+            if text == "\n", controls.continueList(at: range) { return false }
             return true
         }
 

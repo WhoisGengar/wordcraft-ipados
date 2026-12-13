@@ -195,37 +195,7 @@ struct ObjectEditor: View {
         } footer: {
             Text("Reducing the size removes the last rows or columns when you apply the change.")
         }
-        Section("Cell contents") {
-            ScrollView(.horizontal) {
-                VStack(spacing: 5) {
-                    ForEach(0..<rows, id: \.self) { r in
-                        HStack(spacing: 5) {
-                            ForEach(0..<columns, id: \.self) { c in
-                                cell(row: r, column: c)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-        }
-    }
-
-    private func cell(row: Int, column: Int) -> some View {
-        let name = String(localized: "Row") + " \(row + 1), " + String(localized: "Column") + " \(column + 1)"
-        let binding = Binding<String>(get: {
-            guard let grid = model.cells, grid.indices.contains(row), grid[row].indices.contains(column) else { return "" }
-            return grid[row][column]
-        }, set: { value in
-            guard let grid = model.cells, grid.indices.contains(row), grid[row].indices.contains(column) else { return }
-            model.cells?[row][column] = value
-        })
-        return TextField(name, text: binding)
-            .font(.body.weight(row == 0 && model.head ? .bold : .regular))
-            .frame(width: 149, height: 44).padding(.horizontal, 8)
-            .background(row == 0 && model.head ? Color.accentColor.opacity(0.13) : Color(uiColor: .secondarySystemFill),
-                        in: RoundedRectangle(cornerRadius: 6))
-            .accessibilityLabel(Text(verbatim: name))
+        TableGrid(model: $model, rows: rows, columns: columns)
     }
 
     private func resize(rows: Int, columns: Int) {

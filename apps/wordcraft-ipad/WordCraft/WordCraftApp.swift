@@ -91,6 +91,7 @@ struct DocumentEditor: View {
                 case .comments, .compose: CommentsPanel(controls: editing, compose: panel == .compose)
                 case .info: DocumentInfo(source: document, fileURL: fileURL, controls: editing)
                 case .checklist: TestChecklist()
+                case .previousChecklist: TestChecklist(previous: true)
                 }
             }
             .onChange(of: editing.copyFormat) { _, value in
