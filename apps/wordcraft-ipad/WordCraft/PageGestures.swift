@@ -3,7 +3,7 @@ import UIKit
 // Distances are measured in display points so 100% requires the same motion
 // at any zoom. Momentum alone cannot complete a pull.
 struct SheetPull {
-    static let distance: CGFloat = 114
+    static let distance: CGFloat = 171
     private var start: CGFloat?
     private(set) var progress: CGFloat = 0
     private(set) var completed = false

@@ -176,6 +176,9 @@ struct EditorRibbon: View {
                 Button("Title") { controls.style(size: 30, bold: true, color: .black, spacing: 16) }
                 Button("Heading 1") { controls.style(size: 24, bold: true, color: UIColor(red: 0.1, green: 0.26, blue: 0.49, alpha: 1), spacing: 10) }
                 Button("Heading 2") { controls.style(size: 19, bold: true, color: UIColor(red: 0.1, green: 0.32, blue: 0.58, alpha: 1), spacing: 8) }
+                Button("Subtitle") { controls.style(size: 16, bold: false, color: Ink.ui("526779"), spacing: 12) }
+                Button("Heading 3") { controls.style(size: 18, bold: true, color: Ink.ui("156082"), spacing: 6) }
+                Button("Caption") { controls.style(size: 12, bold: false, color: Ink.ui("44546A"), spacing: 4) }
             } label: { Label("Styles", systemImage: "textformat.size").labelStyle(.iconOnly).frame(width: 50, height: 44) }
         }
         Divider().frame(height: 52)
@@ -227,24 +230,8 @@ struct EditorRibbon: View {
         action("Italic", "italic", selected: controls.isItalic) { controls.italic() }.keyboardShortcut("i")
         action("Underline", "underline", selected: controls.isUnderlined) { controls.underline() }.keyboardShortcut("u")
         action("Strikethrough", "strikethrough", selected: controls.isStruck) { controls.strike() }
-        Menu {
-            Button("Black") { controls.setColor(.black) }
-            Button("Blue") { controls.setColor(UIColor(red: 0.06, green: 0.26, blue: 0.68, alpha: 1)) }
-            Button("Red") { controls.setColor(UIColor(red: 0.70, green: 0.09, blue: 0.15, alpha: 1)) }
-            Button("Green") { controls.setColor(UIColor(red: 0.04, green: 0.39, blue: 0.22, alpha: 1)) }
-            Button("Purple") { controls.setColor(UIColor(red: 0.42, green: 0.15, blue: 0.64, alpha: 1)) }
-        } label: {
-            Label("Font color", systemImage: "paintpalette").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-        }
-        .help("Font color")
-        Menu {
-            Button("Yellow") { controls.highlight(UIColor(red: 1, green: 0.91, blue: 0.44, alpha: 1)) }
-            Button("Mint") { controls.highlight(UIColor(red: 0.62, green: 0.93, blue: 0.78, alpha: 1)) }
-            Button("No highlight") { controls.highlight(.clear) }
-        } label: {
-            Label("Highlight", systemImage: "highlighter").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-        }
-        .help("Highlight")
+        PaletteButton(controls: controls, marker: false)
+        PaletteButton(controls: controls, marker: true)
         Menu {
             Button("Increase font size", systemImage: "plus") { controls.stepSize(1) }
             Button("Decrease font size", systemImage: "minus") { controls.stepSize(-1) }
@@ -318,19 +305,17 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var viewOptions: some View {
-        Toggle(isOn: $controls.mouseZoom) {
-            Label("Mouse zoom", systemImage: controls.mouseZoom ? "computermouse.fill" : "computermouse")
-        }
-        .toggleStyle(.switch).fixedSize().padding(.horizontal, 8)
-        .help("Zoom by scrolling over the page")
         Slider(value: Binding(get: { Double(controls.zoom) }, set: { controls.setZoom(CGFloat($0)) }),
                in: 0.2...5, step: 0.05)
             .frame(width: 132, height: 44)
             .accessibilityLabel("Zoom")
+            .help("Two fingers on the screen or a compatible trackpad. Hold Command and scroll to zoom with a mouse.")
             .accessibilityValue(Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %"))
         Divider().frame(height: 32)
         Button("Navigation", systemImage: "list.bullet.indent") { controls.panel = .navigation }
             .padding(.horizontal, 8).frame(minHeight: 44)
+        Toggle("Rulers", isOn: $controls.rulers).toggleStyle(.switch).fixedSize()
+            .disabled(!controls.paged).padding(.horizontal, 8)
         Button("Whole page", systemImage: "doc") { controls.fitPaper(wholePage: true) }
             .disabled(!controls.paged).padding(.horizontal, 8).frame(minHeight: 44)
         Button("Page width", systemImage: "arrow.left.and.right") { controls.fitPaper(wholePage: false) }
@@ -389,16 +374,22 @@ struct EditorRibbon: View {
                 .padding(.horizontal, 8).frame(minHeight: 44)
         }
         Divider().frame(height: 52)
+        group("Recovery") {
+            RecoveryMenu(controls: controls, file: controls.fileURL)
+                .padding(.horizontal, 8).frame(minHeight: 44)
+        }
+        Divider().frame(height: 52)
         group("Output") {
             Button("Print preview", systemImage: "printer") { previewing = true }
                 .padding(.horizontal, 8).frame(minHeight: 44)
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 3.0", systemImage: "checklist") { controls.panel = .checklist }
+            Button("Test checklist 4.0", systemImage: "checklist") { controls.panel = .checklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
+                Button("Test checklist 3.0") { controls.panel = .gestureChecklist }
                 Button("Test checklist 2.0") { controls.panel = .tourChecklist }
                 Button("Test checklist 1.6") { controls.panel = .writingChecklist }
                 Button("Test checklist 1.2") { controls.panel = .previousChecklist }
@@ -453,6 +444,7 @@ private struct ZoomTools: View {
                     .frame(minWidth: 58, minHeight: 44)
             }
             .accessibilityLabel("Zoom")
+            .help("Two fingers on the screen or a compatible trackpad. Hold Command and scroll to zoom with a mouse.")
             .accessibilityValue(Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %"))
             Button { controls.setZoom(controls.zoom + 0.1) } label: {
                 Image(systemName: "plus").frame(width: 44, height: 44)
@@ -485,6 +477,8 @@ struct EditorStatus: View {
                 .keyboardShortcut("g", modifiers: [.command, .option])
                 if controls.paged {
                     Menu {
+                        Button("Manage pages", systemImage: "rectangle.stack") { controls.panel = .pages }
+                        Divider()
                         Button("First page") { controls.go(to: 1) }
                         Button("Previous page") { controls.go(to: controls.currentPage - 1) }
                             .disabled(controls.currentPage <= 1)
@@ -520,16 +514,6 @@ struct EditorStatus: View {
                 }
                 .keyboardShortcut("w", modifiers: [.command, .option])
                 Spacer(minLength: 0)
-                Button { controls.mouseZoom.toggle() } label: {
-                    Image(systemName: controls.mouseZoom ? "computermouse.fill" : "computermouse")
-                        .frame(width: 44, height: 44)
-                        .background(controls.mouseZoom ? Color.accentColor.opacity(0.16) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 10))
-                }
-                .accessibilityLabel("Mouse zoom")
-                .accessibilityValue(controls.mouseZoom ? Text("Mouse zoom on") : Text("Mouse zoom off"))
-                .accessibilityAddTraits(controls.mouseZoom ? .isSelected : [])
-                .help("Mouse zoom")
                 ZoomTools(controls: controls)
                 Button {
                     controls.paged.toggle()

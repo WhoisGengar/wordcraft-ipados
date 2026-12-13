@@ -70,6 +70,17 @@ struct ObjectArchive: Codable {
             }
             for index in run.location..<NSMaxRange(run) {
                 var item = model
+                if exchange, model.picture != nil,
+                   (model.rotation ?? 0) != 0 || (model.cropX ?? 0) != 0 || (model.cropY ?? 0) != 0 {
+                    guard let photo = model.renderedPhoto(limit: 1800),
+                          let bytes = photo.jpegData(compressionQuality: 0.92) else {
+                        invalid = true
+                        stop.pointee = true
+                        return
+                    }
+                    item.picture = bytes
+                    item.aspect = photo.size.height / photo.size.width
+                }
                 item.token = "WC" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
                 archive.items.append(item)
                 replacements.append((NSRange(location: index, length: 1), item.token))

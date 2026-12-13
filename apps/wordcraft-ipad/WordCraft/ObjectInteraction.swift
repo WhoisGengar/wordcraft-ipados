@@ -79,6 +79,10 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
     private var ticker: CADisplayLink?
     private let guide = UIView()
     private var layingOut = false
+    private var startRect: CGRect?
+    private var resizeSide: CGFloat?
+    private var floating: FloatingPicture?
+    private var cornerDots: [UIView] = []
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -98,26 +102,33 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
         let range = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         guard range.location != NSNotFound, NSMaxRange(range) <= editor.textStorage.length else { return }
         var live: Set<Int> = []
+        func place(_ block: BlockAttachment, _ index: Int, _ bounds: CGRect) {
+            let rect = bounds.offsetBy(dx: inset.left, dy: inset.top)
+            guard rect.intersects(editor.bounds) else { return }
+            let target = ObjectTarget(id: index, model: block.model)
+            if targets[index] != target {
+                buttons.removeValue(forKey: index)?.removeFromSuperview()
+                let button = makeButton(target)
+                surface.addSubview(button)
+                buttons[index] = button
+                targets[index] = target
+            }
+            if index != dragging?.id || startRect == nil {
+                buttons[index]?.frame = editor.convert(rect, to: surface)
+            }
+            live.insert(index)
+        }
+        let pictures = (editor.textContainer as? PaperContainer)?.pictures ?? []
         editor.textStorage.enumerateAttribute(.attachment, in: range) { value, run, _ in
             guard let block = value as? BlockAttachment else { return }
             for index in run.location..<NSMaxRange(run) {
+                if block.model.flow != .inline && pictures.contains(where: { $0.index == index }) { continue }
                 let glyph = manager.glyphRange(forCharacterRange: NSRange(location: index, length: 1),
                                                actualCharacterRange: nil)
-                let rect = manager.boundingRect(forGlyphRange: glyph, in: editor.textContainer)
-                    .offsetBy(dx: inset.left, dy: inset.top)
-                guard rect.intersects(editor.bounds) else { continue }
-                let target = ObjectTarget(id: index, model: block.model)
-                if targets[index] != target {
-                    buttons.removeValue(forKey: index)?.removeFromSuperview()
-                    let button = makeButton(target)
-                    surface.addSubview(button)
-                    buttons[index] = button
-                    targets[index] = target
-                }
-                buttons[index]?.frame = editor.convert(rect, to: surface).intersection(surface.bounds)
-                live.insert(index)
+                place(block, index, manager.boundingRect(forGlyphRange: glyph, in: editor.textContainer))
             }
         }
+        for item in pictures { place(item.block, item.index, item.rect) }
         for index in Array(buttons.keys) where !live.contains(index) && index != dragging?.id {
             buttons.removeValue(forKey: index)?.removeFromSuperview()
             targets.removeValue(forKey: index)
@@ -127,11 +138,28 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
     }
 
     func updateSelection() {
+        cornerDots.forEach { $0.isHidden = true }
         for (index, button) in buttons {
             let selected = surface?.controls.selectedObject == targets[index]
             button.layer.borderWidth = selected ? 2 : 0
             button.layer.borderColor = UIColor.systemBlue.cgColor
             button.isSelected = selected
+            if selected, targets[index]?.model.picture != nil {
+                while cornerDots.count < 4 {
+                    let dot = UIView(frame: CGRect(x: 0, y: 0, width: 13, height: 13))
+                    dot.backgroundColor = .systemBlue
+                    dot.layer.cornerRadius = 6.5
+                    dot.layer.borderColor = UIColor.white.cgColor
+                    dot.layer.borderWidth = 2
+                    dot.isUserInteractionEnabled = false
+                    cornerDots.append(dot)
+                }
+                for (n, dot) in cornerDots.enumerated() {
+                    if dot.superview !== button { button.addSubview(dot) }
+                    dot.isHidden = false
+                    dot.center = CGPoint(x: n % 2 == 0 ? 5 : button.bounds.maxX - 5, y: n < 2 ? 5 : button.bounds.maxY - 5)
+                }
+            }
         }
     }
 
@@ -159,12 +187,46 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
         let down = UIAction(title: String(localized: "Move down"), image: UIImage(systemName: "arrow.down")) { [weak self] _ in
             self?.surface?.controls.step(target, down: true)
         }
-        button.menu = UIMenu(children: [edit, up, down])
+        var menu: [UIMenuElement] = [edit, up, down]
+        if target.model.picture != nil {
+            menu.append(UIMenu(title: String(localized: "Text wrapping"), children: PictureFlow.allCases.map { flow in
+                UIAction(title: flow.title, state: flow == target.model.flow ? .on : .off) { [weak self] _ in
+                    var next = target.model
+                    next.placement = flow
+                    self?.replace(next, target)
+                }
+            }))
+        }
+        button.menu = UIMenu(children: menu)
         button.showsMenuAsPrimaryAction = false
         let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
         pan.maximumNumberOfTouches = 1
         button.addGestureRecognizer(pan)
         return button
+    }
+
+    private func replace(_ model: DocumentObject, _ target: ObjectTarget) {
+        guard let surface else { return }
+        do {
+            try surface.controls.put(model, replacing: target)
+            surface.controls.selectedObject = ObjectTarget(id: target.id, model: model)
+            surface.editor.layoutIfNeeded()
+        } catch {
+            UIAccessibility.post(notification: .announcement, argument: DocumentExchange.message(for: error))
+        }
+    }
+
+    private func previewDrag(_ pan: UIPanGestureRecognizer, surface: EditorSurface, rect: CGRect) {
+        let delta = pan.translation(in: surface)
+        var frame = rect
+        if let side = resizeSide {
+            let width = max(24, rect.width + delta.x * side)
+            frame.size = CGSize(width: width, height: rect.height * width / max(1, rect.width))
+            if side < 0 { frame.origin.x = rect.maxX - width }
+        } else {
+            frame = rect.offsetBy(dx: delta.x, dy: delta.y)
+        }
+        guide.frame = frame
     }
 
     @objc private func drag(_ pan: UIPanGestureRecognizer) {
@@ -173,18 +235,55 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began:
             guard let key = buttons.first(where: { $0.value === pan.view })?.key, let target = targets[key] else { return }
+            if target.model.picture != nil, let button = pan.view {
+                let p = pan.location(in: button)
+                if surface.controls.selectedObject == target,
+                   min(p.x, button.bounds.width - p.x) <= 25, min(p.y, button.bounds.height - p.y) <= 25 {
+                    resizeSide = p.x < button.bounds.midX ? -1 : 1
+                }
+                floating = (surface.editor.textContainer as? PaperContainer)?.pictures.first { $0.index == key }
+                if resizeSide != nil || floating != nil { startRect = button.frame }
+            }
             dragging = target
             surface.controls.selectedObject = target
             guide.backgroundColor = .systemBlue
             guide.isUserInteractionEnabled = false
             surface.addSubview(guide)
+            if let rect = startRect {
+                guide.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.16)
+                guide.layer.borderColor = UIColor.systemBlue.cgColor
+                guide.layer.borderWidth = 2
+                previewDrag(pan, surface: surface, rect: rect)
+                return
+            }
             let link = CADisplayLink(target: self, selector: #selector(tick))
             link.preferredFramesPerSecond = 30
             link.add(to: .main, forMode: .common)
             ticker = link
             updateGuide()
-        case .changed: updateGuide()
+        case .changed:
+            if let rect = startRect { previewDrag(pan, surface: surface, rect: rect) }
+            else { updateGuide() }
         case .ended:
+            if let rect = startRect, let target = dragging {
+                previewDrag(pan, surface: surface, rect: rect)
+                var model = target.model
+                let editor = surface.editor
+                let paper = surface.controls.layout
+                let frame = surface.convert(guide.frame, to: editor)
+                let size = paper.bodySize
+                if resizeSide != nil {
+                    model.percent = min(model.flow == .wrap ? 72 : 100, max(10, Int((100 * frame.width / size.width).rounded())))
+                } else if let floating {
+                    let x = frame.minX - editor.textContainerInset.left
+                    let y = frame.minY - editor.textContainerInset.top - CGFloat(floating.sheet) * paper.pitch
+                    model.left = max(0, min(1, x / max(1, size.width - frame.width)))
+                    model.top = max(0, min(1, y / max(1, size.height - frame.height)))
+                }
+                cancelDrag()
+                if model != target.model { replace(model, target) }
+                return
+            }
             updateGuide()
             let target = dragging
             let drop = destination
@@ -225,6 +324,10 @@ final class ObjectInteraction: NSObject, UIGestureRecognizerDelegate {
     }
 
     func cancelDrag() {
+        resizeSide = nil
+        startRect = nil
+        floating = nil
+        guide.layer.borderWidth = 0
         ticker?.invalidate()
         ticker = nil
         guide.removeFromSuperview()

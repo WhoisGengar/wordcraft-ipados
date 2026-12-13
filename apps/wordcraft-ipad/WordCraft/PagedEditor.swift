@@ -46,6 +46,7 @@ class PaperLayoutManager: NSLayoutManager {
 // The text container's origin is the upper left of the first page's printable area.
 final class PaperContainer: NSTextContainer {
     var paper: PageLayout?
+    var pictures: [FloatingPicture] = []
     override var isSimpleRectangularTextContainer: Bool { false }
 
     override func lineFragmentRect(forProposedRect proposedRect: CGRect, at characterIndex: Int,
@@ -80,7 +81,26 @@ final class PaperContainer: NSTextContainer {
 final class PaperTextView: UITextView {
     static let edge: CGFloat = 14
     private var sheets: [Int: CALayer] = [:]
+    private var pictureLayers: [CALayer] = []
     private var dirty = true
+
+    private func positionPictures() {
+        guard let container = textContainer as? PaperContainer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        pictureLayers.forEach { $0.removeFromSuperlayer() }
+        pictureLayers.removeAll()
+        container.positionPictures()
+        for item in container.pictures {
+            let image = CALayer()
+            image.contents = item.block.image?.cgImage
+            image.frame = item.rect.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
+            image.zPosition = item.block.model.flow == .behind ? -0.5 : 1
+            layer.addSublayer(image)
+            pictureLayers.append(image)
+        }
+    }
     private(set) var sheetCount = 1
     var didTurnPage: ((Int, Int) -> Void)?
     private var reported = (0, 0)
@@ -156,6 +176,12 @@ final class PaperTextView: UITextView {
         let width = layout?.bodySize.width ?? max(1, bounds.width - 2 * edge)
         guard container.paper != layout || abs(container.size.width - width) > 0.01 ||
                 textContainerInset.left != edge else { return }
+        if layout == nil {
+            pictureLayers.forEach { $0.removeFromSuperlayer() }
+            pictureLayers.removeAll()
+            container.pictures.removeAll()
+            if !container.exclusionPaths.isEmpty { container.exclusionPaths = [] }
+        }
         reserveSheets(layout)
         container.configure(paper: layout, width: width)
         textContainerInset = UIEdgeInsets(top: edge, left: edge, bottom: edge, right: edge)
@@ -183,6 +209,7 @@ final class PaperTextView: UITextView {
         }
         if dirty {
             dirty = false
+            positionPictures()
             layoutManager.ensureLayout(for: textContainer)
             let used = layoutManager.usedRect(for: textContainer)
             let end = max(used.maxY, layoutManager.extraLineFragmentRect.maxY)

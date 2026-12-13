@@ -106,6 +106,7 @@ struct PageLayout: Equatable, Sendable, Codable {
             storage.addLayoutManager(manager)
             manager.addTextContainer(container)
             defer { storage.removeLayoutManager(manager) }
+            container.positionPictures()
             manager.ensureLayout(for: container)
             let glyphs = manager.glyphRange(for: container)
             var starts = [0]
@@ -129,11 +130,14 @@ struct PageLayout: Equatable, Sendable, Codable {
                     if Task.isCancelled { failure = CancellationError(); return }
                     context.beginPage()
                     let lines = NSRange(location: starts[page - 1], length: starts[page] - starts[page - 1])
+                    let origin = CGPoint(x: margin, y: margin - CGFloat(page - 1) * pitch)
+                    let pictures = container.pictures.filter { $0.sheet == page - 1 }
+                    for picture in pictures where picture.block.model.flow == .behind { picture.draw(origin: origin) }
                     if lines.length > 0 {
-                        let origin = CGPoint(x: margin, y: margin - CGFloat(page - 1) * pitch)
                         manager.drawBackground(forGlyphRange: lines, at: origin)
                         manager.drawGlyphs(forGlyphRange: lines, at: origin)
                     }
+                    for picture in pictures where picture.block.model.flow != .behind { picture.draw(origin: origin) }
                     for (string, frame) in bands(page: page, total: starts.count - 1) {
                         string.draw(in: frame)
                     }

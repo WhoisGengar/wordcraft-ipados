@@ -12,6 +12,8 @@ final class EditorSurface: UIView, UIGestureRecognizerDelegate {
     private var pinchPaperPoint: CGPoint?
     private var pinchLocation: CGPoint?
     private let objects = ObjectInteraction()
+    private let across = PaperRuler(vertical: false)
+    private let down = PaperRuler(vertical: true)
     private let indicator = SheetIndicator()
     private var pull = SheetPull()
     private var trackingPull = false
@@ -30,10 +32,17 @@ final class EditorSurface: UIView, UIGestureRecognizerDelegate {
         editor.surface = self
         objects.surface = self
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(magnify(_:)))
+        pinch.allowedTouchTypes = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
         addGestureRecognizer(pinch)
         editor.panGestureRecognizer.maximumNumberOfTouches = 1
         editor.panGestureRecognizer.addTarget(self, action: #selector(pullAtEnd(_:)))
         addSubview(indicator)
+        for ruler in [across, down] {
+            ruler.surface = self
+            ruler.isHidden = true
+            ruler.layer.zPosition = 12
+            addSubview(ruler)
+        }
         // Only indirect scrolling. Touch pans and pinches stay with the
         // text view and its existing two-finger recognizer.
         let wheel = UIPanGestureRecognizer(target: self, action: #selector(scrollZoom(_:)))
@@ -60,11 +69,11 @@ final class EditorSurface: UIView, UIGestureRecognizerDelegate {
         self.paper = paper
         self.zoom = zoom
         if changed { setNeedsLayout() }
-        objects.updateSelection()
+        updateObjects()
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
-        event.type == .scroll && MouseMagnification.accepts(enabled: controls.mouseZoom, modifiers: event.modifierFlags)
+        event.type == .scroll && MouseMagnification.accepts(enabled: false, modifiers: event.modifierFlags)
     }
 
     private func zoomAroundAnchor(_ target: CGFloat, at location: CGPoint) {
@@ -208,7 +217,21 @@ final class EditorSurface: UIView, UIGestureRecognizerDelegate {
         updateObjects()
     }
 
-    func updateObjects() { objects.layout() }
+    func updateObjects() {
+        objects.layout()
+        let visible = controls.rulers && paper != nil
+        for ruler in [across, down] {
+            ruler.isHidden = !visible
+            if visible {
+                ruler.accessibilityValue = String(controls.layout.marginMM) + " mm"
+                ruler.setNeedsDisplay()
+            }
+        }
+        if visible {
+            across.frame = CGRect(x: 22, y: 0, width: max(0, bounds.width - 22), height: 22)
+            down.frame = CGRect(x: 0, y: 22, width: 22, height: max(0, bounds.height - 22))
+        }
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()

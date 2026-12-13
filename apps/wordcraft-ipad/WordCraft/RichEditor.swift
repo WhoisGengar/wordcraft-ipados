@@ -4,6 +4,8 @@ import UIKit
 @MainActor
 final class EditingControls: ObservableObject {
     weak var view: UITextView?
+    @Published var fileURL: URL?
+    @Published var backupRevision = 0
     @Published var panel: EditorPanel?
     @Published var noteCount = 0
     @Published var copyFormat: CopyFormat?
@@ -17,7 +19,7 @@ final class EditingControls: ObservableObject {
     @Published var paged = true
     @Published var objectDraft: Draft?
     @Published var selectedObject: ObjectTarget?
-    @Published var mouseZoom = false
+    @Published var rulers = false
     @Published var zoom: CGFloat = 1
 
     func setZoom(_ factor: CGFloat) {
@@ -338,6 +340,7 @@ struct RichEditor: UIViewRepresentable {
             let snapshot = RichDocument(text: textView.attributedText, layout: controls.layout)
             displayed = snapshot.text
             document.wrappedValue = snapshot
+            if UserDefaults.standard.bool(forKey: "wordcraft.automaticBackups") { controls.backupRevision += 1 }
             controls.refreshNotes()
             controls.refresh()
         }

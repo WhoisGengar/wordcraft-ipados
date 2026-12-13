@@ -36,7 +36,16 @@ struct DocumentEditor: View {
             .background(Color(white: 0.925))
             EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
         }
-            .onAppear { editing.layout = document.layout }
+            .onAppear { editing.layout = document.layout; editing.fileURL = fileURL }
+            .onChange(of: fileURL) { _, url in editing.fileURL = url }
+            .task(id: editing.backupRevision) {
+                guard editing.backupRevision > 0, let fileURL else { return }
+                do {
+                    try await Task.sleep(for: .seconds(8))
+                    guard UserDefaults.standard.bool(forKey: "wordcraft.automaticBackups") else { return }
+                    try await RecoveryStore.shared.save(document, file: fileURL)
+                } catch { if !Task.isCancelled { failure = String(localized: "Backup failed.") } }
+            }
             .onChange(of: editing.layout) { _, layout in
                 if document.layout != layout { document.layout = layout }
             }
@@ -96,6 +105,8 @@ struct DocumentEditor: View {
                 case .writingChecklist: TestChecklist(version: .writing)
                 case .templates: TemplateGallery(controls: editing)
                 case .navigation: DocumentNavigation(controls: editing)
+                case .pages: DocumentNavigation(controls: editing, startOnPages: true)
+                case .gestureChecklist: TestChecklist(version: .gestures)
                 }
             }
             .onChange(of: editing.copyFormat) { _, value in

@@ -10,6 +10,8 @@ struct NavigationEntry: Identifiable {
 }
 
 struct NavigationIndex {
+    let revision: String
+    let length: Int
     var headings: [NavigationEntry] = []
     var pages: [NavigationEntry] = []
 
@@ -18,6 +20,8 @@ struct NavigationIndex {
     @MainActor
     init(view: UITextView, paper: PageLayout?) {
         let storage = view.textStorage
+        revision = storage.string
+        length = storage.length
         let text = storage.string as NSString
         let manager = view.layoutManager
         var starts = [0]
@@ -105,6 +109,39 @@ struct DocumentNavigation: View {
     @State private var index: NavigationIndex?
     @State private var pages = false
     @State private var search = ""
+    @State private var pending: Int?
+    @State private var failed = false
+    @State private var generation = 0
+    @State private var hovered: Int?
+    @State private var revealed: Int?
+
+    init(controls: EditingControls, startOnPages: Bool = false) {
+        self.controls = controls
+        _pages = State(initialValue: startOnPages)
+    }
+
+    private func refreshIndex() {
+        guard let view = controls.view else { return }
+        index = NavigationIndex(view: view, paper: controls.paged ? controls.layout : nil)
+        revealed = nil
+        generation += 1
+    }
+
+    private func change(_ page: Int, _ action: PageAction) {
+        guard let index else { return }
+        failed = !controls.changePage(page, action: action, expecting: index)
+        refreshIndex()
+    }
+
+    @ViewBuilder private func actions(_ page: Int) -> some View {
+        Button("Duplicate page", systemImage: "plus.square.on.square") { change(page, .duplicate) }
+        Button("Blank page after", systemImage: "doc.badge.plus") { change(page, .blank) }
+        Button("Move up", systemImage: "arrow.up") { change(page, .move(page - 1)) }.disabled(page == 1)
+        Button("Move down", systemImage: "arrow.down") { change(page, .move(page + 1)) }
+            .disabled(page == index?.pages.count)
+        Divider()
+        Button("Delete page", systemImage: "trash", role: .destructive) { pending = page }
+    }
 
     var body: some View {
         NavigationStack {
@@ -124,7 +161,24 @@ struct DocumentNavigation: View {
             }
             .navigationTitle("Navigation")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() }.keyboardShortcut(.cancelAction) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if pages && search.isEmpty { EditButton() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                }
+            }
+            .alert("Delete page?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                   presenting: pending) { number in
+                Button("Delete page", role: .destructive) { change(number, .remove) }
+                Button("Cancel", role: .cancel) {}
+            } message: { number in
+                Text(verbatim: String(localized: "Page") + " \(number) · " + String(localized: "Its contents will be removed. You can undo this in the editor."))
+            }
+            .alert("Page could not be changed", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            } message: { Text("Check the page and document size, then try again.") }
             .searchable(text: $search, prompt: Text("Filter headings or page previews"))
             .task {
                 if let view = controls.view {
@@ -148,15 +202,16 @@ struct DocumentNavigation: View {
                     Text("No matching entries").foregroundStyle(.secondary)
                 }
                 ForEach(matches) { entry in
+                    HStack {
                     Button {
                         controls.jump(to: entry)
                         dismiss()
                     } label: {
                         HStack(spacing: 12) {
                             if pages, let page = entry.page {
+                                PageThumbnail(controls: controls, number: page).id(generation)
                                 Text(verbatim: String(page)).font(.headline.monospacedDigit())
-                                    .frame(width: 46, height: 54)
-                                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+                                    .frame(minWidth: 28)
                                     .accessibilityLabel(Text(verbatim: String(localized: "Page") + " \(page)"))
                             }
                             Text(verbatim: entry.title.isEmpty ? "—" : entry.title)
@@ -172,9 +227,40 @@ struct DocumentNavigation: View {
                         }
                         .frame(minHeight: 44).contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    if pages, let page = entry.page {
+                        if revealed == page {
+                            Button("Delete page", role: .destructive) { pending = page }
+                                .buttonStyle(.borderedProminent).tint(.red)
+                        }
+                        Menu { actions(page) } label: {
+                            Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                        }.accessibilityLabel("Manage pages").buttonStyle(.borderless)
+                    }
+                    }
+                    .onHover { inside in hovered = inside ? entry.page : nil }
+                    .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                        guard pages, let page = entry.page, hovered == page,
+                              abs(value.translation.width) > abs(value.translation.height) else { return }
+                        withAnimation { revealed = value.translation.width < -38 ? page : nil }
+                    })
+                    .contextMenu { if pages, let page = entry.page { actions(page) } }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if pages, hovered == nil, let page = entry.page {
+                            Button("Delete page", systemImage: "trash", role: .destructive) { pending = page }
+                            Button("Duplicate page", systemImage: "plus.square.on.square") { change(page, .duplicate) }
+                                .tint(.blue)
+                        }
+                    }
+                    .moveDisabled(!pages || !search.isEmpty)
+                }
+                .onMove { from, to in
+                    guard pages, search.isEmpty, let row = from.first, from.count == 1 else { return }
+                    let target = to > row ? to - 1 : to
+                    if row != target { change(row + 1, .move(target + 1)) }
                 }
             } footer: {
-                if pages { Text("Search the start of each page or enter its number.") }
+                if pages { Text("Swipe left or right-click a page. Use Edit to reorder pages. Text can reflow after a change.") }
                 else { Text("Use the title and heading styles on Home. Bold paragraphs from 18 pt also appear here.") }
             }
         }

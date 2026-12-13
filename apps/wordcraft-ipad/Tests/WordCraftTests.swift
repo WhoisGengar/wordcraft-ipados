@@ -1092,12 +1092,13 @@ extension WordCraftTests {
         XCTAssertTrue(TestProgress().report(version: .review).contains("WordCraft 1.2"))
         XCTAssertTrue(TestProgress().report(version: .writing).contains("WordCraft 1.6"))
         XCTAssertTrue(TestProgress().report(version: .tour).contains("WordCraft 2.0"))
-        XCTAssertTrue(TestProgress().report.contains("WordCraft 3.0"))
+        XCTAssertTrue(TestProgress().report(version: .gestures).contains("WordCraft 3.0"))
+        XCTAssertTrue(TestProgress().report.contains("WordCraft 4.0"))
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = version == .gestures ? "Testliste" : "Liste" + version.rawValue
+        attachment.name = version == .studio ? "Testliste" : "Liste" + version.rawValue
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -1176,6 +1177,9 @@ extension WordCraftTests {
         XCTAssertEqual(view.text, old)
         surface.handlePull(state: .began, translation: 0, atBottom: true)
         surface.handlePull(state: .changed, translation: -130, atBottom: true)
+        XCTAssertEqual(view.text, old)
+        surface.handlePull(state: .changed, translation: -SheetPull.distance, atBottom: true)
+        XCTAssertEqual(view.text, old + PageBreak.separator)
         surface.handlePull(state: .changed, translation: -390, atBottom: true)
         surface.handlePull(state: .ended, translation: -400, atBottom: true)
         XCTAssertEqual(view.text, old + PageBreak.separator)
@@ -1308,5 +1312,218 @@ extension WordCraftTests {
         add(attachment)
         surface.handlePull(state: .cancelled, translation: 0, atBottom: true)
         XCTAssertTrue(ring.isHidden)
+    }
+}
+
+extension WordCraftTests {
+    @MainActor
+    func testStudioChecklist() async throws {
+        try await checkListScreen(version: .studio, expected: "Testliste 4.0")
+        XCTAssertEqual(ChecklistVersion.studio.total, 20)
+    }
+
+    @MainActor
+    func testPageActionsKeepUnicodeFormattingObjectsAndUndo() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controller = UIViewController()
+        window.rootViewController = controller
+        let view = PaperTextView.make()
+        controller.view.addSubview(view)
+        window.makeKeyAndVisible()
+        view.frame = CGRect(x: 0, y: 0, width: 720, height: 610)
+        let controls = EditingControls()
+        controls.view = view
+        let s = PageBreak.separator
+        let source = NSMutableAttributedString(string: "Zug 🚆" + s, attributes: [.foregroundColor: Ink.ui("156082")])
+        source.append(NSAttributedString(attachment: try BlockAttachment(.newTable)))
+        source.append(NSAttributedString(string: s + "Küste"))
+        view.attributedText = source
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        let undo = try XCTUnwrap(view.undoManager)
+        undo.removeAllActions()
+        let first = NavigationIndex(view: view, paper: controls.layout)
+        XCTAssertEqual(first.pages.count, 3)
+        XCTAssertTrue(controls.changePage(2, action: .remove, expecting: first))
+        XCTAssertEqual(view.text, "Zug 🚆" + s + "Küste")
+        XCTAssertTrue(controls.objects().isEmpty)
+        XCTAssertFalse(controls.changePage(2, action: .remove, expecting: first))
+        controls.undo()
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.text, source.string)
+        XCTAssertEqual(controls.objects().count, 1)
+        func change(_ n: Int, _ action: PageAction) {
+            let index = NavigationIndex(view: view, paper: controls.layout)
+            XCTAssertTrue(controls.changePage(n, action: action, expecting: index))
+        }
+        change(2, .duplicate)
+        XCTAssertEqual(controls.objects().count, 2)
+        change(1, .move(4))
+        XCTAssertTrue(view.text.hasSuffix("Küste" + s + "Zug 🚆"))
+        let color = try XCTUnwrap(view.textStorage.attribute(.foregroundColor, at: view.textStorage.length - 1, effectiveRange: nil) as? UIColor)
+        XCTAssertEqual(Ink.hex(color), "156082")
+        change(4, .blank)
+        XCTAssertEqual(view.sheetCount, 5)
+        change(5, .remove)
+        XCTAssertEqual(view.sheetCount, 4)
+        change(1, .blank)
+        XCTAssertTrue(view.text.contains(s + s))
+        change(2, .remove)
+        XCTAssertEqual(view.sheetCount, 4)
+        change(1, .remove)
+        XCTAssertEqual(controls.objects().count, 1)
+        XCTAssertEqual(view.sheetCount, 3)
+    }
+
+    @MainActor
+    func testAutomaticPageDeletionRemovesOnlyItsOriginalCharacters() throws {
+        let view = PaperTextView.make()
+        let controls = EditingControls()
+        controls.view = view
+        view.frame = CGRect(x: 0, y: 0, width: 640, height: 600)
+        view.attributedText = NSAttributedString(string: (1...240).map { "Zeile \($0) 🚲" }.joined(separator: "\n"),
+                                                 attributes: [.font: UIFont.systemFont(ofSize: 17)])
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        let index = NavigationIndex(view: view, paper: controls.layout)
+        guard index.pages.count > 2 else { XCTFail("Missing pages"); return }
+        let text = view.text as NSString
+        let expected = text.substring(to: index.pages[1].range.location) + text.substring(from: index.pages[2].range.location)
+        XCTAssertTrue(controls.changePage(2, action: .remove, expecting: index))
+        XCTAssertEqual(view.text, expected)
+    }
+
+    @MainActor
+    func testColorRangeAndMixedStylesAfterSaving() throws {
+        XCTAssertEqual(Ink.parse(" #04a58d "), "04A58D")
+        XCTAssertNil(Ink.parse("xyz123"))
+        XCTAssertNil(Ink.parse("FF00"))
+        for palette in [Ink.classic, Ink.modern] {
+            XCTAssertEqual(Set(palette).count, 60)
+            for entry in palette { XCTAssertEqual(Ink.hex(Ink.ui(entry)), entry) }
+        }
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "🌊 Meer", attributes: [.font: UIFont.boldSystemFont(ofSize: 18)])
+        view.selectedRange = NSRange(location: 3, length: 4)
+        controls.setColor(Ink.ui("156082"))
+        controls.highlight(Ink.ui("FFF2CC"))
+        let copy = try RichDocument(rtf: RichDocument(text: view.attributedText).rtf())
+        let attrs = copy.text.attributes(at: 3, effectiveRange: nil)
+        let color = try XCTUnwrap(attrs[.foregroundColor] as? UIColor)
+        XCTAssertEqual(Ink.hex(color), "156082")
+        XCTAssertTrue((attrs[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitBold) == true)
+        XCTAssertNotNil(view.textStorage.attribute(.backgroundColor, at: 4, effectiveRange: nil))
+        XCTAssertNil(view.textStorage.attribute(.backgroundColor, at: 0, effectiveRange: nil))
+    }
+
+    @MainActor
+    func testTableGeometryColorMergeAndSplit() throws {
+        var table = DocumentObject(cells: [["Tag", "Ort"], ["Fr", "Köln"]])
+        table.widths = [100, 230]
+        table.heights = [44, 80]
+        table.fills = ["1:0": "00B050"]
+        XCTAssertTrue(table.editTable(.merge(1, 0)))
+        XCTAssertEqual(table.cells?[1], ["Fr Köln", ""])
+        XCTAssertTrue(table.editTable(.swapRows(1, 0)))
+        XCTAssertTrue(table.merged(0, 0))
+        XCTAssertEqual(table.fills?["0:0"], "00B050")
+        XCTAssertEqual(table.rowHeight(0), 80)
+        let attachment = try BlockAttachment(table)
+        let saved = try RichDocument(text: NSAttributedString(attachment: attachment)).rtf()
+        let read = try RichDocument(rtf: saved)
+        let block = try XCTUnwrap(read.text.attribute(.attachment, at: 0, effectiveRange: nil) as? BlockAttachment)
+        XCTAssertTrue(block.model.merged(0,0))
+        XCTAssertTrue(table.editTable(.split(0,0)))
+        XCTAssertTrue(table.editTable(.swapColumns(0,1)))
+        XCTAssertEqual(table.columnWidth(0), 230)
+        XCTAssertEqual(table.fills?["0:1"], "00B050")
+        XCTAssertEqual(table.cells?[0][1], "Fr Köln")
+    }
+
+    @MainActor
+    func testPictureCropRotationWrapAndLayers() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 80), format: format).image { c in
+            UIColor.blue.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 200, height: 80))
+        }
+        var photo = try DocumentObject.photo(XCTUnwrap(image.pngData()))
+        photo.cropX = 25
+        photo.rotation = 1
+        photo.left = 1
+        photo.top = 0
+        XCTAssertEqual(photo.renderedPhoto(limit: 600)?.size, CGSize(width: 80, height: 100))
+        let view = PaperTextView.make()
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 500)
+        for flow in [PictureFlow.wrap, .behind, .front, .inline] {
+            photo.placement = flow
+            let part = NSMutableAttributedString(attachment: try BlockAttachment(photo))
+            part.append(NSAttributedString(string: "\nWasser und Sonne"))
+            view.attributedText = part
+            view.invalidatePages()
+            view.layoutIfNeeded()
+            let container = try XCTUnwrap(view.textContainer as? PaperContainer)
+            XCTAssertEqual(container.pictures.count, flow == .inline ? 0 : 1)
+            XCTAssertEqual(container.exclusionPaths.isEmpty, flow != .wrap)
+            let data = try PageLayout().render(RichDocument(text: part)).data
+            let pdf = try XCTUnwrap(PDFDocument(data: data))
+            XCTAssertEqual(pdf.pageCount, 1)
+            XCTAssertTrue(pdf.page(at: 0)?.string?.contains("Wasser") == true)
+        }
+    }
+
+    func testBackupsStaySeparateAndSkipEmptyReplacements() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = RecoveryStore(folder: folder)
+        let a = folder.appendingPathComponent("a.rtf")
+        let b = folder.appendingPathComponent("b.rtf")
+        try await store.save(RichDocument(text: NSAttributedString(string: "Start")), file: a)
+        try await store.save(RichDocument(text: NSAttributedString(string: "Ziel")), file: b)
+        try await store.save(RichDocument(), file: a)
+        let first = try await store.read(a)
+        let second = try await store.read(b)
+        XCTAssertEqual(first.text.string, "Start")
+        XCTAssertEqual(second.text.string, "Ziel")
+        try await store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    @MainActor
+    func testPaletteAndPageManagementScreens() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        view.frame = window.bounds
+        view.attributedText = try WritingTemplate.report.content()
+        controls.view = view
+        controls.appendSheet()
+        view.insertText("Ergebnisse für das zweite Quartal")
+        controls.appendSheet()
+        for palette in [true, false] {
+            if palette {
+                window.rootViewController = UIHostingController(rootView: InkPalette(marker: false, code: "156082", apply: { _ in })
+                    .frame(width: 480, height: 570).background(.background, in: RoundedRectangle(cornerRadius: 22))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.gray.opacity(0.25)))
+            } else {
+                window.rootViewController = UIHostingController(rootView: DocumentNavigation(controls: controls, startOnPages: true))
+            }
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(850))
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = palette ? "Farben" : "Seiten"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
     }
 }

@@ -127,7 +127,6 @@ struct ObjectEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var remove = false
-    @State private var preview: UIImage?
 
     var body: some View {
         NavigationStack {
@@ -144,20 +143,11 @@ struct ObjectEditor: View {
                         }
                         TextField("Picture description", text: $model.alt)
                     }
-                    if let preview {
-                        GeometryReader { area in
-                            Image(uiImage: preview).resizable().scaledToFit()
-                                .frame(width: area.size.width * CGFloat(model.percent) / 100, height: area.size.height)
-                                .accessibilityLabel(Text(verbatim: model.description))
-                        }.frame(height: 230)
-                    }
+                    PictureSettings(model: $model)
                 }
                 if target != nil {
                     Button("Remove object", role: .destructive) { remove = true }
                 }
-            }
-            .task {
-                if let data = model.picture { preview = DocumentObject.thumbnail(data, limit: 600) }
             }
             .navigationTitle(model.cells != nil ? String(localized: "Table") : String(localized: "Picture"))
             .navigationBarTitleDisplayMode(.inline)
@@ -206,6 +196,7 @@ struct ObjectEditor: View {
         for r in 0..<min(rows, old.count) {
             for c in 0..<min(columns, old[r].count) { grid[r][c] = old[r][c] }
         }
+        model.remap(rows: Array(0..<rows), columns: Array(0..<columns))
         model.cells = grid
     }
 }

@@ -3,7 +3,12 @@
 //! rebuild actual WordprocessingML tables, pictures and running stories instead.
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use craft_wordmodel::{Block, Cell, Document, InlineObject, Paragraph, Part, PartKind, Table, para_block};
+use craft_wordmodel::{
+    Rgb,
+    props::{Border, BorderStyle, Borders},
+};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const TAG: &[u8] = br"{\*\wordcraftmeta ";
@@ -24,8 +29,14 @@ struct Layout {
     footer: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Default)]
 struct Item {
+    widths: Option<Vec<i32>>,
+    heights: Option<Vec<i32>>,
+    joins: Option<Vec<String>>,
+    fills: Option<BTreeMap<String, String>>,
+    stroke: Option<String>,
+    thickness: Option<u8>,
     token: String,
     cells: Option<Vec<Vec<String>>>,
     head: bool,
@@ -93,10 +104,39 @@ impl Item {
                 return Err(INVALID.into());
             }
             let mut table = Table::new(rows.len(), cols, width);
+            if let Some(weights) = &self.widths {
+                if weights.len() != cols || weights.iter().any(|w| !(90..=320).contains(w)) {
+                    return Err(INVALID.into());
+                }
+                let total = weights.iter().sum::<i32>() as f32;
+                table.grid = weights.iter().map(|w| width * *w as f32 / total).collect();
+            }
+            if self.stroke.is_some() || self.thickness.is_some() {
+                let mut border = Border::single(f32::from(self.thickness.unwrap_or(1).min(6)) / 2.);
+                if border.width == 0. {
+                    border.style = BorderStyle::None;
+                }
+                border.color = self.stroke.as_deref().and_then(Rgb::parse);
+                table.props.borders = Some(Borders::all(border));
+            }
             for (i, (row, values)) in table.rows.iter_mut().zip(rows).enumerate() {
                 row.props.header = i == 0 && self.head;
-                for (cell, text) in row.cells.iter_mut().zip(values) {
-                    cell.blocks = Cell::with_text(text).blocks;
+                row.props.height = self.heights.as_ref().and_then(|v| v.get(i)).map(|&v| (v.clamp(44, 140) - 12) as f32);
+                row.cells.clear();
+                let mut c = 0;
+                while c < cols {
+                    let key = format!("{i}:{c}");
+                    let mut cell = Cell::with_text(&values[c]);
+                    let merged = self.joins.as_ref().is_some_and(|j| j.contains(&key));
+                    if merged && (c + 1 >= cols || !values[c + 1].is_empty()) {
+                        return Err(INVALID.into());
+                    }
+                    let span = if merged { 2 } else { 1 };
+                    cell.props.span = span as u32;
+                    cell.props.width = Some(table.grid[c..c + span].iter().sum());
+                    cell.props.shading = self.fills.as_ref().and_then(|f| f.get(&key)).and_then(|hex| Rgb::parse(hex));
+                    row.cells.push(cell);
+                    c += span;
                 }
             }
             return Ok(Arc::new(Block::Table(table)));
@@ -283,31 +323,48 @@ pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
     let mut items = Vec::new();
     let mut budget = 24 * 1024 * 1024usize;
     for (index, block) in doc.body.iter_mut().enumerate() {
-        let mut item =
-            Item { token: format!("WCObject{index}End"), cells: None, head: false, picture: None, percent: 100, aspect: None, alt: String::new() };
+        let mut item = Item { token: format!("WCObject{index}End"), cells: None, head: false, picture: None, percent: 100, ..Item::default() };
         match block.as_ref() {
             Block::Table(t) => {
-                let cols = t.rows.first().map_or(0, |row| row.cells.len());
+                let cols = t.grid.len();
                 if !(1..=10).contains(&t.rows.len())
                     || !(1..=6).contains(&cols)
                     || t.rows.iter().any(|r| {
-                        r.cells.len() != cols
-                            || r.cells.iter().any(|c| c.span() != 1 || c.blocks.iter().any(|b| b.as_para().is_none_or(|p| !p.objects.is_empty())))
+                        r.cells.len() > cols
+                            || r.cells.iter().map(Cell::span).sum::<usize>() != cols
+                            || r.cells.iter().any(|c| c.span() > 2 || c.blocks.iter().any(|b| b.as_para().is_none_or(|p| !p.objects.is_empty())))
                     })
                 {
                     continue;
                 }
-                item.cells = Some(
-                    t.rows
-                        .iter()
-                        .map(|r| {
-                            r.cells
-                                .iter()
-                                .map(|c| c.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect::<Vec<_>>().join(" "))
-                                .collect()
-                        })
-                        .collect(),
-                );
+                let max = t.grid.iter().copied().fold(0., f32::max);
+                if max > 0. {
+                    item.widths = Some(t.grid.iter().map(|w| (w * 320. / max).round().clamp(90., 320.) as i32).collect());
+                }
+                if let Some(b) = t.props.borders.as_ref().and_then(|b| b.top) {
+                    item.stroke = b.color.map(|color| color.hex());
+                    item.thickness = Some(if b.is_drawn() { (b.width * 2.).round().clamp(1., 6.) as u8 } else { 0 });
+                }
+                let mut cells = Vec::new();
+                let mut heights = Vec::new();
+                for (i, row) in t.rows.iter().enumerate() {
+                    let mut line = Vec::new();
+                    heights.push(row.props.height.unwrap_or(32.).round().clamp(32., 128.) as i32 + 12);
+                    for cell in &row.cells {
+                        let key = format!("{i}:{}", line.len());
+                        if let Some(fill) = cell.props.shading {
+                            item.fills.get_or_insert_with(BTreeMap::new).insert(key.clone(), fill.hex());
+                        }
+                        line.push(cell.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect::<Vec<_>>().join(" "));
+                        if cell.span() == 2 {
+                            item.joins.get_or_insert_with(Vec::new).push(key);
+                            line.push(String::new());
+                        }
+                    }
+                    cells.push(line);
+                }
+                item.cells = Some(cells);
+                item.heights = Some(heights);
                 item.head = t.rows.first().is_some_and(|r| r.props.header);
             }
             Block::Para(p) => {
@@ -402,6 +459,28 @@ mod tests {
             let copy = craft_docx::read(&file).unwrap();
             assert_eq!(copy.body[0].as_para().unwrap().text, text);
         }
+    }
+
+    #[test]
+    fn merged_shaded_table_retains_width_and_text() {
+        let mut doc = Document::from_text("Text");
+        let mut t = Table::new(2, 2, 400.);
+        t.grid = vec![140., 260.];
+        t.rows[0].cells.truncate(1);
+        let mut cell = Cell::with_text("Kopf");
+        cell.props.span = 2;
+        cell.props.shading = Some(Rgb(12, 55, 120));
+        t.rows[0].cells[0] = cell;
+        doc.body.push(Arc::new(Block::Table(t)));
+        let file = craft_docx::write(&doc).unwrap();
+        let data = docx_to_rtf(&file).unwrap();
+        let exported = rtf_to_docx(&data).unwrap();
+        let copy = craft_docx::read(&exported).unwrap();
+        let table = copy.body.iter().find_map(|b| b.as_table()).unwrap();
+        assert_eq!(table.rows[0].cells[0].span(), 2);
+        assert_eq!(table.rows[0].cells[0].props.shading, Some(Rgb(12, 55, 120)));
+        assert_eq!(table.rows[0].cells[0].blocks[0].as_para().unwrap().text, "Kopf");
+        assert!(table.grid[0] < table.grid[1]);
     }
 
     #[test]

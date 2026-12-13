@@ -4,6 +4,43 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 4.0 auf dem iPad
+
+Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem
+Windows-Laptop. Öffne in AltStore Classic **My Apps → +**. Wähle **WordCraft.ipa**
+und nutze denselben Apple Account. Öffne **Datei → Testliste 4.0** für die 20 Prüfungen.
+
+- **Seite X von Y → Seiten verwalten** unten links oder **Ansicht → Navigation → Seiten**.
+  Wische in der Liste nach links oder ziehe eine Zeile mit gedrückter Maustaste nach links.
+  Bestätige **Seite löschen**. Über Rechtsklick oder **…** kannst du außerdem eine Seite
+  duplizieren, ein leeres Blatt dahinter einfügen oder sie verschieben. **Bearbeiten** zeigt
+  die Griffe zum Umsortieren. Mit **Fertig** und **Rückgängig** stellst du den Inhalt wieder her.
+  Die letzte verbleibende Seite wird geleert. Bei fließendem Text können Zeilen neu umbrechen.
+  Beim Verschieben werden die betroffenen Seitengrenzen als feste Umbrüche gespeichert.
+- **Start → A mit Farbbalken** bzw. **Textmarker**. Modern und Klassisch mit je 60 Feldern,
+  Standardfarben, zuletzt verwendete Farben und freie Auswahl mit sechsstelligen Hex-Codes.
+  Bei einer freien Farbe mit **Übernehmen** bestätigen. Die Schriftarten sind unverändert.
+- **Ansicht → Lineale**. Ziehe eine blaue Markierung, um den gemeinsamen Seitenrand
+  in Schritten von 5 mm zwischen 10 und 30 mm zu ändern.
+- Am Seitenende sind jetzt 171 statt 114 Anzeigepunkte nötig. Das sind 50 % mehr Weg.
+  Zoome auf dem Bildschirm oder mit einer von iPadOS gelieferten Zwei-Finger-Zoomgeste.
+  Die Magic Mouse liefert üblicherweise nur Scrollbewegungen. Verwende dann **⌘ + Scrollen**
+  oder **− / +**. Der alte Ein-Finger-Mauszoom-Schalter entfällt.
+- **Tabelle bearbeiten**. Ziehe die blauen Griffe, verschiebe Zeilen und Spalten über
+  die Kopfmenüs. Unter **…** lassen sich zwei benachbarte Zellen horizontal verbinden.
+  Beim Teilen bleibt der gemeinsame Text links. Das Verschieben einer einzelnen Spalte kann
+  eine Verbindung lösen. Die Zellfarbe und der Rahmen erscheinen im Dokument.
+- **Bild bearbeiten**. Drehe das Bild und schneide gegenüberliegende Seiten gleichmäßig zu.
+  Im Seitenlayout kannst du das Bild vor, hinter oder neben Text auf seiner Seite platzieren.
+  Ziehe einen markierten Eckpunkt seitlich für die Größe. Über **Einfügen → Objekt bearbeiten**
+  erreichst du auch Bilder hinter Text. DOCX setzt frei platzierte Bilder als Absatz ein.
+  Verwende RTF zum Weiterarbeiten und PDF für ein festes Druckbild.
+- **Datei → Wiederherstellung**. Manuell sichern oder automatische lokale Sicherung
+  einschalten. Acht Sekunden nach der letzten Textänderung ersetzt eine nicht leere Datei
+  die vorherige Sicherung unter demselben Pfad. Das funktioniert in einer geöffneten Datei
+  und ersetzt keine externe Datensicherung. Durch Löschen der App gehen diese Kopien verloren.
+  Das Wiederherstellen ersetzt den aktuellen Inhalt und kann rückgängig gemacht werden.
+
 ## WordCraft 3.0 auf dem iPad
 
 Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem
