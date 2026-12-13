@@ -84,7 +84,7 @@ struct EditorRibbon: View {
             Divider()
         }
         .buttonStyle(.plain)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), ignoresSafeAreaEdges: [])
     }
 
     private func action(_ label: LocalizedStringKey, _ symbol: String, selected: Bool = false,

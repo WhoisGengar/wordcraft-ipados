@@ -48,6 +48,7 @@ struct DocumentEditor: View {
             .onChange(of: document.layout) { _, layout in
                 if editing.layout != layout { editing.layout = layout }
             }
+            .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color(red: 0.10, green: 0.26, blue: 0.49), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)

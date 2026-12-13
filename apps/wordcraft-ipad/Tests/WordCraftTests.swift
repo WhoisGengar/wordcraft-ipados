@@ -91,6 +91,9 @@ final class WordCraftTests: XCTestCase {
         view.setContentOffset(CGPoint(x: 0, y: PageLayout().pitch - view.bounds.height * 0.42), animated: false)
         view.layoutIfNeeded()
         await Task.yield()
+        // Capture the settled document, after the navigation bar switches from its
+        // initial large title height to the editor's inline title.
+        try await settleEditor(in: window)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -271,6 +274,9 @@ final class WordCraftTests: XCTestCase {
         XCTAssertEqual(view.accessibilityLabel, "Dokumenttext")
         XCTAssertEqual(view.text.trimmingCharacters(in: .newlines), text.string)
         let rendered = try XCTUnwrap(view.attributedText)
+        // Capture the settled document, after the navigation bar switches from its
+        // initial large title height to the editor's inline title.
+        try await settleEditor(in: window)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
@@ -292,6 +298,19 @@ final class WordCraftTests: XCTestCase {
     }
 
     @MainActor
+    private func settleEditor(in window: UIWindow) async throws {
+        // Wait for UIKit's first navigation transaction, without blocking the main actor.
+        try await Task.sleep(for: .milliseconds(650))
+        window.layoutIfNeeded()
+        if let text = descendant(PaperTextView.self, in: window),
+           let navigation = descendant(UINavigationBar.self, in: window) {
+            let paperTop = text.convert(text.bounds, to: window).minY
+            let toolbarBottom = navigation.convert(navigation.bounds, to: window).maxY
+            XCTAssertGreaterThan(paperTop - toolbarBottom, 88, "Platz für Reiter und Befehle")
+        }
+    }
+
+    @MainActor
     private func descendant<T: UIView>(_ type: T.Type, in view: UIView) -> T? {
         if let match = view as? T { return match }
         for child in view.subviews {
@@ -302,6 +321,27 @@ final class WordCraftTests: XCTestCase {
 }
 
 extension WordCraftTests {
+    @MainActor
+    func testParagraphPresetAndMarkerKeepSeparateScopes() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "Am Rhein\nAm Meer", attributes: [.font: UIFont.systemFont(ofSize: 16)])
+        let word = (view.text as NSString).range(of: "Rhein")
+        let next = (view.text as NSString).range(of: "Meer")
+        view.selectedRange = word
+        controls.style(size: 24, bold: true, color: .blue, spacing: 8)
+        controls.highlight(.yellow)
+        let text = view.textStorage
+        let first = try XCTUnwrap(text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        let second = try XCTUnwrap(text.attribute(.font, at: next.location, effectiveRange: nil) as? UIFont)
+        XCTAssertGreaterThan(first.pointSize, second.pointSize)
+        XCTAssertTrue(first.fontDescriptor.symbolicTraits.contains(.traitBold))
+        XCTAssertNil(text.attribute(.backgroundColor, at: 0, effectiveRange: nil))
+        XCTAssertNotNil(text.attribute(.backgroundColor, at: word.location, effectiveRange: nil))
+        XCTAssertNil(text.attribute(.backgroundColor, at: next.location, effectiveRange: nil))
+    }
+
     @MainActor
     func testTableEditAndUndoAcrossUnicodeText() throws {
         let view = TestTextView()
@@ -402,6 +442,9 @@ extension WordCraftTests {
         let paper = try XCTUnwrap(descendant(PaperTextView.self, in: window))
         paper.layoutIfNeeded()
         XCTAssertEqual(paper.accessibilityLabel, "Dokumenttext")
+        // Capture the settled document, after the navigation bar switches from its
+        // initial large title height to the editor's inline title.
+        try await settleEditor(in: window)
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }

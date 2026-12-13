@@ -143,6 +143,12 @@ final class PaperTextView: UITextView {
             for (string, frame) in paper.bands(page: index + 1) {
                 let band = CATextLayer()
                 band.string = string
+                let style = string.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+                switch style?.alignment {
+                case .center: band.alignmentMode = .center
+                case .right: band.alignmentMode = .right
+                default: band.alignmentMode = .left
+                }
                 band.contentsScale = traitCollection.displayScale
                 band.truncationMode = .end
                 band.frame = frame
