@@ -20,7 +20,7 @@ final class EditingControls: ObservableObject {
     @Published var zoom: CGFloat = 1
 
     func setZoom(_ factor: CGFloat) {
-        zoom = min(3, max(0.5, factor))
+        zoom = min(3, max(0.2, factor))
     }
 
     @Published var layout = PageLayout()

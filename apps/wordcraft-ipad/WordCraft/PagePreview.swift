@@ -95,6 +95,8 @@ struct PagePreview: View {
                     }
                 }
                 Toggle("Page numbers", isOn: $layout.numbered).fixedSize()
+                Toggle("Include page total", isOn: $layout.totalEnabled)
+                    .disabled(!layout.numbered).fixedSize()
             }
             .pickerStyle(.menu)
             .frame(minHeight: 48)

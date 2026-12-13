@@ -13,6 +13,8 @@
 		B10000000000000000000014 /* TestChecklist.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000019; };
 		B10000000000000000000015 /* WritingTools.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000020; };
 		B10000000000000000000016 /* TableTools.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021; };
+		B10000000000000000000017 /* DocumentNavigation.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000022; };
+		B10000000000000000000018 /* TemplateGallery.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000023; };
 		B10000000000000000000013 /* DocumentTools.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000018; };
 		B10000000000000000000012 /* ReviewPanel.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000017; };
 		B10000000000000000000011 /* Review.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000016; };
@@ -39,6 +41,8 @@
 		F10000000000000000000019 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestChecklist.swift; sourceTree = "<group>"; };
 		F10000000000000000000020 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingTools.swift; sourceTree = "<group>"; };
 		F10000000000000000000021 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableTools.swift; sourceTree = "<group>"; };
+		F10000000000000000000022 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentNavigation.swift; sourceTree = "<group>"; };
+		F10000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplateGallery.swift; sourceTree = "<group>"; };
 		F10000000000000000000018 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentTools.swift; sourceTree = "<group>"; };
 		F10000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewPanel.swift; sourceTree = "<group>"; };
 		F10000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
@@ -92,6 +96,8 @@
 				F10000000000000000000019,
 				F10000000000000000000020,
 				F10000000000000000000021,
+				F10000000000000000000022,
+				F10000000000000000000023,
 				F10000000000000000000018,
 				F10000000000000000000017,
 				F10000000000000000000016,
@@ -218,6 +224,8 @@
 				B10000000000000000000014,
 				B10000000000000000000015,
 				B10000000000000000000016,
+				B10000000000000000000017,
+				B10000000000000000000018,
 				B10000000000000000000013,
 				B10000000000000000000012,
 				B10000000000000000000011,

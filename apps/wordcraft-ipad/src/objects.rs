@@ -18,6 +18,8 @@ struct Layout {
     #[serde(rename = "marginMM")]
     margin_mm: i32,
     numbered: bool,
+    #[serde(default)]
+    show_total: bool,
     header: String,
     footer: String,
 }
@@ -55,7 +57,7 @@ pub(super) fn separate(input: &[u8]) -> Result<(Vec<u8>, Option<Archive>), Strin
     Ok(([&input[..offset], &tail[end + 1..]].concat(), Some(extra)))
 }
 
-fn story(doc: &mut Document, kind: PartKind, text: &str, number: bool) -> Option<u32> {
+fn story(doc: &mut Document, kind: PartKind, text: &str, number: bool, total: bool) -> Option<u32> {
     if text.is_empty() && !number {
         return None;
     }
@@ -64,10 +66,15 @@ fn story(doc: &mut Document, kind: PartKind, text: &str, number: bool) -> Option
         if !text.is_empty() {
             para.push_text("   ", &Default::default());
         }
-        para.push_object(
-            InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: true, code: false, form: String::new() },
-            &Default::default(),
-        );
+        for instr in ["PAGE", "NUMPAGES"].into_iter().take(if total { 2 } else { 1 }) {
+            if instr == "NUMPAGES" {
+                para.push_text(" / ", &Default::default());
+            }
+            para.push_object(
+                InlineObject::Field { instr: instr.into(), result: "1".into(), locked: false, dirty: true, code: false, form: String::new() },
+                &Default::default(),
+            );
+        }
     }
     let id = doc.parts.keys().next_back().copied().unwrap_or(0).checked_add(1)?;
     doc.parts.insert(id, Part { kind, blocks: vec![para_block(para)], ..Default::default() });
@@ -134,8 +141,8 @@ impl Archive {
             "US Letter" => (612., 792.),
             _ => (595.28, 841.89),
         };
-        let header = story(doc, PartKind::Header, &l.header, false);
-        let footer = story(doc, PartKind::Footer, &l.footer, l.numbered);
+        let header = story(doc, PartKind::Header, &l.header, false, false);
+        let footer = story(doc, PartKind::Footer, &l.footer, l.numbered, l.show_total);
         let s = &mut doc.last_section;
         (s.page_w, s.page_h) = if l.landscape { (h, w) } else { (w, h) };
         let margin = l.margin_mm.clamp(10, 30) as f32 * 72. / 25.4;
@@ -204,7 +211,17 @@ fn running(doc: &Document, id: Option<u32>) -> (String, bool) {
 
 pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
     let s = &doc.last_section;
-    let (footer, numbered) = running(&doc, s.footers.default);
+    let (mut footer, numbered) = running(&doc, s.footers.default);
+    // Recognize the compact PAGE / NUMPAGES footer emitted by this app.
+    // Other custom footer text must not lose a literal slash.
+    let show_total = numbered && s.footers.default.and_then(|id| doc.parts.get(&id))
+        .is_some_and(|part| part.blocks.iter().filter_map(|b| b.as_para()).any(|p| {
+            p.text.trim_end().ends_with("\u{fffc} / \u{fffc}") && p.objects.iter().any(|o|
+                matches!(o, InlineObject::Field { instr, .. } if instr.split_whitespace().next().is_some_and(|name| name.eq_ignore_ascii_case("NUMPAGES"))))
+        }));
+    if show_total && let Some(prefix) = footer.strip_suffix('/') {
+        footer = prefix.trim_end().to_owned();
+    }
     let short = s.page_w.min(s.page_h);
     let paper = if short < 500. {
         "A5"
@@ -220,6 +237,7 @@ pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
         header: running(&doc, s.headers.default).0,
         footer,
         numbered,
+        show_total,
     };
     let width = (s.page_w - s.margin_left - s.margin_right).max(1.);
     let mut items = Vec::new();
@@ -300,8 +318,8 @@ mod tests {
         table.rows[1].cells[0] = Cell::with_text("Köln");
         table.rows[1].cells[1] = Cell::with_text("🚆");
         doc.body.insert(1, Arc::new(Block::Table(table)));
-        doc.last_section.headers.default = story(&mut doc, PartKind::Header, "Zugfahrt", false);
-        doc.last_section.footers.default = story(&mut doc, PartKind::Footer, "Entwurf", true);
+        doc.last_section.headers.default = story(&mut doc, PartKind::Header, "Zugfahrt", false, false);
+        doc.last_section.footers.default = story(&mut doc, PartKind::Footer, "Entwurf", true, false);
         let source = craft_docx::write(&doc).unwrap();
         let data = docx_to_rtf(&source).unwrap();
         let exported = rtf_to_docx(&data).unwrap();
@@ -313,6 +331,20 @@ mod tests {
         assert_eq!(running(&copy, copy.last_section.footers.default), ("Entwurf".to_string(), true));
         assert_eq!(copy.body.first().unwrap().as_para().unwrap().text, "Vorher");
         assert_eq!(copy.body.last().unwrap().as_para().unwrap().text, "Nachher");
+    }
+
+    #[test]
+    fn page_total_remains_a_live_field_without_duplicating_the_footer() {
+        let mut doc = Document::from_text("Absatz");
+        doc.last_section.footers.default = story(&mut doc, PartKind::Footer, "Route / Nord", true, true);
+        let mut file = craft_docx::write(&doc).unwrap();
+        for _ in 0..2 {
+            let rtf = docx_to_rtf(&file).unwrap();
+            let layout = separate(&rtf).unwrap().1.unwrap().layout;
+            assert_eq!(layout.footer, "Route / Nord");
+            assert!(layout.numbered && layout.show_total);
+            file = rtf_to_docx(&rtf).unwrap();
+        }
     }
 
     #[test]

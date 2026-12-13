@@ -151,7 +151,12 @@ final class PaperTextView: UITextView {
             layoutManager.ensureLayout(for: textContainer)
             let used = layoutManager.usedRect(for: textContainer)
             let end = max(used.maxY, layoutManager.extraLineFragmentRect.maxY)
-            sheetCount = 1 + paper.pageIndex(at: max(0, end - 0.01))
+            let count = 1 + paper.pageIndex(at: max(0, end - 0.01))
+            if count != sheetCount && paper.numbered && paper.totalEnabled {
+                sheets.values.forEach { $0.removeFromSuperlayer() }
+                sheets.removeAll()
+            }
+            sheetCount = count
         }
         reserveSheets(paper)
         let follow = followInsertion
@@ -191,7 +196,7 @@ final class PaperTextView: UITextView {
             sheet.shadowOpacity = 0.14
             sheet.shadowPath = UIBezierPath(rect: sheet.bounds).cgPath
             sheet.zPosition = -1
-            for (string, frame) in paper.bands(page: index + 1) {
+            for (string, frame) in paper.bands(page: index + 1, total: sheetCount) {
                 let band = CATextLayer()
                 band.string = string
                 let style = string.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle

@@ -4,6 +4,34 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## Direkt von 1.2 oder 1.6 auf 2.0 aktualisieren
+
+Ein einziges Update reicht. Sichere wichtige Dateien, lasse WordCraft installiert und wähle
+in AltStore Classic unter **My Apps → +** die neue **WordCraft.ipa** aus. Lass dabei
+AltServer auf deinem Windows-Laptop laufen und nutze denselben Apple Account.
+
+Öffne in WordCraft ein leeres Dokument und wähle **Datei → Testliste 2.0**. Die 16 Schritte
+decken die Neuerungen aus 1.6 und 2.0 gemeinsam ab. Unter **Datei → Frühere Testlisten**
+bleiben deine Ergebnisse aus 1.2 und 1.6 getrennt abrufbar. Am Ende kannst du mit
+**Bericht kopieren** deine Rückmeldung als Text einfügen. Es wird nichts automatisch versendet.
+
+- **Datei → Vorlagen** zeigt Brief, Besprechungsprotokoll, Bericht und Wochenplan.
+  Wähle eine Vorlage in einem leeren Dokument, fülle die Felder in eckigen Klammern aus
+  und bearbeite Tabellen wie gewohnt. Zum Entfernen der ganzen Vorlage direkt nach dem
+  Einfügen wählst du **Rückgängig**.
+- **Ansicht → Navigation** oder **⌘⌥G** öffnet die Gliederung und im Drucklayout zusätzlich
+  die Seitenliste. Suche eine Überschrift, den Anfang einer Seite oder eine Seitenzahl.
+  Tippe zum Springen auf die entsprechende Zeile. Die Gliederung erkennt Absätze, die mit
+  fetter Schrift ab 18 Punkt beginnen. Nutze unter **Start** die Vorlagen Titel, Überschrift 1
+  und Überschrift 2. Auch manuell fett gesetzte Absätze können erscheinen.
+- **Ansicht → Ganze Seite** und **Seitenbreite** passen den Zoom einmalig an den sichtbaren
+  Platz an. Für die ganze Seite blende die Bildschirmtastatur aus. Der Zoom reicht jetzt
+  von 20 bis 300 Prozent. Er verändert die Druckausgabe nicht.
+- Unter **Layout → Seite einrichten** oder in der Druckvorschau kannst du zusätzlich zu
+  den Seitenzahlen die **Gesamtseitenzahl anzeigen**. WordCraft und PDF zeigen etwa
+  „Seite 2 von 5“. DOCX verwendet die Felder PAGE und NUMPAGES im Format „2 / 5“.
+  Beim Öffnen in anderen Programmen müssen diese Felder eventuell aktualisiert werden.
+
 ## Direkt von 1.2 auf 1.6 aktualisieren
 
 Schließe deine Dokumente, sichere wichtige Dateien und lasse die vorhandene App installiert.

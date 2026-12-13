@@ -289,6 +289,8 @@ struct EditorRibbon: View {
                 }
             }
             Toggle("Page numbers", isOn: $controls.layout.numbered)
+            Toggle("Include page total", isOn: $controls.layout.totalEnabled)
+                .disabled(!controls.layout.numbered)
         } label: { Label("Page setup", systemImage: "doc") }
         .padding(.horizontal, 8)
         Button("Print preview", systemImage: "doc.text.magnifyingglass") { previewing = true }
@@ -316,6 +318,13 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var viewOptions: some View {
+        Button("Navigation", systemImage: "list.bullet.indent") { controls.panel = .navigation }
+            .padding(.horizontal, 8).frame(minHeight: 44)
+        Button("Whole page", systemImage: "doc") { controls.fitPaper(wholePage: true) }
+            .disabled(!controls.paged).padding(.horizontal, 8).frame(minHeight: 44)
+        Button("Page width", systemImage: "arrow.left.and.right") { controls.fitPaper(wholePage: false) }
+            .disabled(!controls.paged).padding(.horizontal, 8).frame(minHeight: 44)
+        Divider().frame(height: 32)
         Picker("View", selection: $controls.paged) {
             Text("Print layout").tag(true)
             Text("Draft").tag(false)
@@ -352,6 +361,8 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var files: some View {
         group("Document") {
+            Button("Templates", systemImage: "rectangle.grid.2x2") { controls.panel = .templates }
+                .padding(.horizontal, 8).frame(minHeight: 44)
             Button("Document details", systemImage: "info.circle") { controls.panel = .info }
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
@@ -370,12 +381,14 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 1.6", systemImage: "checklist") { controls.panel = .checklist }
+            Button("Test checklist 2.0", systemImage: "checklist") { controls.panel = .checklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
-            Button("Test checklist 1.2", systemImage: "clock.arrow.circlepath") { controls.panel = .previousChecklist }
-                .foregroundStyle(Color.accentColor).fontWeight(.semibold)
-                .padding(.horizontal, 8).frame(minHeight: 44)
+            Menu {
+                Button("Test checklist 1.6") { controls.panel = .writingChecklist }
+                Button("Test checklist 1.2") { controls.panel = .previousChecklist }
+            } label: { Label("Older checklists", systemImage: "clock.arrow.circlepath") }
+            .padding(.horizontal, 8).frame(minHeight: 44)
         }
     }
 
@@ -410,7 +423,7 @@ private struct ZoomTools: View {
             Button { controls.setZoom(controls.zoom - 0.1) } label: {
                 Image(systemName: "minus").frame(width: 44, height: 44)
             }
-            .disabled(controls.zoom <= 0.5)
+            .disabled(controls.zoom <= 0.2)
             .accessibilityLabel("Zoom out")
             .help("Zoom out")
             .keyboardShortcut("-")
@@ -449,6 +462,12 @@ struct EditorStatus: View {
         let counts = needsBackgroundCount ? longTextCounts : document_counts(text)
         ScrollView(.horizontal) {
             HStack {
+                Button {
+                    controls.panel = .navigation
+                } label: { Image(systemName: "list.bullet.indent").frame(width: 44, height: 44) }
+                .accessibilityLabel("Navigation")
+                .help("Navigation")
+                .keyboardShortcut("g", modifiers: [.command, .option])
                 if controls.paged {
                     Menu {
                         Button("First page") { controls.go(to: 1) }

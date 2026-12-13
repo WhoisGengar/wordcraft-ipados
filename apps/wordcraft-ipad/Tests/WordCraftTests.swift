@@ -905,33 +905,198 @@ extension WordCraftTests {
     }
 
     @MainActor
+    func testTemplateInsertsOnceWithoutOverwritingTextAndUndoesAsOneAction() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.history.groupsByEvent = false
+        view.history.beginUndoGrouping()
+        XCTAssertTrue(try controls.startTemplate(.minutes))
+        view.history.endUndoGrouping()
+        let original = try XCTUnwrap(view.attributedText)
+        XCTAssertEqual((view.text as NSString).substring(with: view.selectedRange), "[Datum]")
+        XCTAssertEqual(controls.objects().first?.model.cells?.first, ["Aufgabe", "Zuständig", "Termin"])
+        XCTAssertFalse(try controls.startTemplate(.letter))
+        XCTAssertTrue(view.attributedText.isEqual(to: original))
+        controls.undo()
+        XCTAssertTrue(view.text.isEmpty)
+        controls.redo()
+        XCTAssertEqual(view.text, original.string)
+    }
+
+    @MainActor
+    func testTemplateDocumentsHaveEditableContentAndPrintablePages() throws {
+        for template in WritingTemplate.allCases {
+            let source = RichDocument(text: try template.content())
+            let copy = try RichDocument(rtf: source.rtf())
+            XCTAssertTrue(copy.text.string.contains("["))
+            let pdf = try XCTUnwrap(PDFDocument(data: copy.layout.render(copy).data))
+            XCTAssertGreaterThan(pdf.pageCount, 0)
+            if template == .schedule || template == .minutes {
+                let url = try temporaryCopy(DocumentExchange.export(copy).data)
+                let imported = try DocumentExchange.readCopy(from: url)
+                let view = TestTextView()
+                view.attributedText = imported.text
+                let controls = EditingControls()
+                controls.view = view
+                let grid = try XCTUnwrap(controls.objects().first?.model.cells)
+                XCTAssertEqual(grid.first?.count, 3)
+                if template == .schedule { XCTAssertEqual(grid.last?.first, "Freitag") }
+            }
+        }
+    }
+
+    @MainActor
+    func testNavigationUsesSheetPositionsAndFindsRepeatedHeadingsAfterEmoji() throws {
+        let page = PageLayout()
+        let view = PaperTextView.make()
+        view.frame = CGRect(x: 0, y: 0, width: 650, height: 530)
+        let text = NSMutableAttributedString(string: "Anreise 🚌\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 24)])
+        text.append(NSAttributedString(string: String(repeating: "Weg am Meer\n", count: 93),
+                                       attributes: [.font: UIFont.systemFont(ofSize: 17)]))
+        text.append(NSAttributedString(string: "Anreise 🚌", attributes: [.font: UIFont.boldSystemFont(ofSize: 19)]))
+        view.attributedText = text
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        let index = NavigationIndex(view: view, paper: page)
+        XCTAssertEqual(index.headings.map(\.title), ["Anreise 🚌", "Anreise 🚌"])
+        XCTAssertEqual(index.headings.map(\.level), [1, 2])
+        XCTAssertGreaterThan(index.pages.count, 1)
+        XCTAssertEqual(index.pages.count, view.sheetCount)
+        let last = try XCTUnwrap(index.headings.last)
+        XCTAssertEqual(last.page, view.sheetCount)
+        let controls = EditingControls()
+        controls.view = view
+        controls.jump(to: last)
+        XCTAssertEqual(view.selectedRange.location, (text.string as NSString).range(of: last.title, options: .backwards).location)
+        let draft = NavigationIndex(view: view, paper: nil)
+        XCTAssertTrue(draft.pages.isEmpty)
+        XCTAssertNil(draft.headings.last?.page)
+    }
+
+    @MainActor
+    func testFittingPageKeepsLineBreaksAndNumberOfPages() {
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        controls.view = view
+        let surface = EditorSurface(editor: view, controls: controls)
+        surface.frame = CGRect(x: 0, y: 0, width: 820, height: 510)
+        view.text = String(repeating: "Früh am Hafen\n", count: 100)
+        view.invalidatePages()
+        surface.layoutIfNeeded()
+        let count = view.sheetCount
+        let width = view.textContainer.size.width
+        controls.fitPaper(wholePage: true)
+        XCTAssertGreaterThanOrEqual(view.bounds.height, controls.layout.bounds.height)
+        let small = controls.zoom
+        controls.fitPaper(wholePage: false)
+        XCTAssertGreaterThan(controls.zoom, small)
+        XCTAssertEqual(view.frame.width, surface.bounds.width, accuracy: 1)
+        XCTAssertEqual(view.textContainer.size.width, width, accuracy: 0.1)
+        XCTAssertEqual(view.sheetCount, count)
+    }
+
+    func testTotalOnAllPDFPagesAndInRTFAndDOCX() throws {
+        var paper = PageLayout()
+        paper.footer = "Küstentour"
+        let text = NSAttributedString(string: String(repeating: "Am Meer\n", count: 106),
+                                      attributes: [.font: UIFont.systemFont(ofSize: 17)])
+        let legacy = try RichDocument(rtf: RichDocument(text: text, layout: paper).rtf())
+        XCTAssertFalse(legacy.layout.totalEnabled)
+        paper.totalEnabled = true
+        let source = RichDocument(text: text, layout: paper)
+        let saved = try RichDocument(rtf: source.rtf())
+        XCTAssertEqual(saved.layout, paper)
+        let bytes = try DocumentExchange.export(saved).data
+        let imported = try DocumentExchange.readCopy(from: temporaryCopy(bytes))
+        XCTAssertTrue(imported.layout.totalEnabled)
+        XCTAssertEqual(imported.layout.footer, paper.footer)
+        let data = try paper.render(source).data
+        let pdf = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertGreaterThan(pdf.pageCount, 1)
+        for index in 0..<pdf.pageCount {
+            let page = try XCTUnwrap(pdf.page(at: index)?.string)
+            XCTAssertTrue(page.contains("Seite \(index + 1) von \(pdf.pageCount)"))
+            XCTAssertTrue(page.contains(paper.footer))
+        }
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "com.adobe.pdf")
+        attachment.name = "Gesamtseiten"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let docx = XCTAttachment(data: bytes, uniformTypeIdentifier: "org.openxmlformats.wordprocessingml.document")
+        docx.name = "Seitenfelder"
+        docx.lifetime = .keepAlways
+        add(docx)
+    }
+
+    @MainActor
+    func testTemplateGalleryAndNavigationOnIPad() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controls = EditingControls()
+        let view = PaperTextView.make()
+        view.frame = window.bounds
+        view.attributedText = try WritingTemplate.report.content()
+        controls.view = view
+        for template in [true, false] {
+            let controller: UIViewController
+            if template {
+                controller = UIHostingController(rootView: TemplateGallery(controls: controls))
+            } else {
+                controller = UIHostingController(rootView: DocumentNavigation(controls: controls))
+            }
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(850))
+            let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
+            let title = template ? "Vorlagen" : "Navigation"
+            XCTAssertEqual(navigation.topItem?.title, title)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = title
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    @MainActor
     func testGermanChecklistIsVisibleOnIPad() async throws {
-        try await checkListScreen(previous: true, expected: "Testliste 1.2")
+        try await checkListScreen(version: .review, expected: "Testliste 1.2")
     }
 
     @MainActor
     func testCurrentChecklistIsVisibleOnIPad() async throws {
-        try await checkListScreen(previous: false, expected: "Testliste 1.6")
+        try await checkListScreen(version: .writing, expected: "Testliste 1.6")
     }
 
     @MainActor
-    private func checkListScreen(previous: Bool, expected: String) async throws {
+    func testCombinedChecklistIsVisibleOnIPad() async throws {
+        try await checkListScreen(version: .tour, expected: "Testliste 2.0")
+    }
+
+    @MainActor
+    private func checkListScreen(version: ChecklistVersion, expected: String) async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         defer { window.isHidden = true }
-        window.rootViewController = UIHostingController(rootView: TestChecklist(previous: previous))
+        window.rootViewController = UIHostingController(rootView: TestChecklist(version: version))
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(650))
         let navigation = try XCTUnwrap(descendant(UINavigationBar.self, in: window))
         XCTAssertEqual(navigation.topItem?.title, expected)
-        XCTAssertTrue(TestProgress().report(previous: true).contains("WordCraft 1.2"))
-        XCTAssertTrue(TestProgress().report.contains("WordCraft 1.6"))
+        XCTAssertTrue(TestProgress().report(version: .review).contains("WordCraft 1.2"))
+        XCTAssertTrue(TestProgress().report(version: .writing).contains("WordCraft 1.6"))
+        XCTAssertTrue(TestProgress().report.contains("WordCraft 2.0"))
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = previous ? "Vorversion" : "Testliste"
+        attachment.name = version == .tour ? "Testliste" : "Liste" + version.rawValue
         attachment.lifetime = .keepAlways
         add(attachment)
     }

@@ -93,7 +93,7 @@ final class ReviewLayoutManager: NSLayoutManager {
 }
 
 enum EditorPanel: String, Identifiable {
-    case spelling, comments, compose, info, checklist, previousChecklist
+    case spelling, comments, compose, info, checklist, previousChecklist, writingChecklist, templates, navigation
     var id: String { rawValue }
 }
 

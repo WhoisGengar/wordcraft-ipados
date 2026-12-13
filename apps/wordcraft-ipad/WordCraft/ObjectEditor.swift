@@ -101,6 +101,8 @@ private struct BandEditor: View {
                     TextField("Header", text: $layout.header)
                     TextField("Footer", text: $layout.footer)
                     Toggle("Page numbers", isOn: $layout.numbered)
+                    Toggle("Include page total", isOn: $layout.totalEnabled)
+                        .disabled(!layout.numbered)
                 }
                 Text("Use one short line per field. Check the result in print preview.")
             }

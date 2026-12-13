@@ -37,13 +37,20 @@ struct PageLayout: Equatable, Sendable, Codable {
     var landscape = false
     var marginMM = 20
     var numbered = true
+    var showTotal: Bool?
+
+    var totalEnabled: Bool {
+        get { showTotal == true }
+        set { showTotal = newValue ? true : nil }
+    }
     var header = ""
     var footer = ""
 
-    func bands(page: Int) -> [(NSAttributedString, CGRect)] {
+    func bands(page: Int, total: Int) -> [(NSAttributedString, CGRect)] {
         let y = margin / 2 - 7
         let bottom = bounds.height - margin / 2 - 7
-        let available = bodySize.width - (numbered ? 36 : 0)
+        let reserved: CGFloat = totalEnabled ? 126 : 36
+        let available = bodySize.width - (numbered ? reserved : 0)
         var result: [(NSAttributedString, CGRect)] = []
         func add(_ text: String, _ rect: CGRect, _ alignment: NSTextAlignment) {
             guard !text.isEmpty else { return }
@@ -58,8 +65,11 @@ struct PageLayout: Equatable, Sendable, Codable {
         add(header, CGRect(x: margin, y: y, width: bodySize.width, height: 15), .left)
         add(footer, CGRect(x: margin, y: bottom, width: available, height: 15), .left)
         if numbered {
-            let width = footer.isEmpty ? bodySize.width : 34
-            add(String(page), CGRect(x: bounds.width - margin - width, y: bottom, width: width, height: 15),
+            let width = footer.isEmpty ? bodySize.width : reserved - 2
+            let label = totalEnabled
+                ? String(localized: "Page") + " " + String(page) + " " + String(localized: "of") + " " + String(total)
+                : String(page)
+            add(label, CGRect(x: bounds.width - margin - width, y: bottom, width: width, height: 15),
                 footer.isEmpty ? .center : .right)
         }
         return result
@@ -124,7 +134,7 @@ struct PageLayout: Equatable, Sendable, Codable {
                         manager.drawBackground(forGlyphRange: lines, at: origin)
                         manager.drawGlyphs(forGlyphRange: lines, at: origin)
                     }
-                    for (string, frame) in bands(page: page) {
+                    for (string, frame) in bands(page: page, total: starts.count - 1) {
                         string.draw(in: frame)
                     }
                 }
