@@ -1,0 +1,94 @@
+# WordCraft für iPadOS 27
+
+Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert deine Änderungen
+automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
+wieder als DOCX exportieren.
+
+## Mit Windows und einem iPad starten
+
+Für die vollständige App mit DOCX brauchst du ein iPad mit iPadOS 27, deinen Windows-Laptop,
+ein USB-Kabel und einen Apple Account. GitHub Actions übernimmt den Build auf einem Cloud-Mac.
+
+1. Öffne [GitHub Actions](https://github.com/WhoisGengar/wordcraft-ipados/actions) und melde dich
+   bei GitHub an. Wähle den letzten erfolgreichen Lauf von **WordCraft für iPad** auf dem Branch
+   `ipad/wordcraft-27`. Unter **Artifacts** findest du **WordCraft-iPad-unsigned**.
+2. Lade das ZIP herunter und entpacke es. Übertrage die enthaltene Datei `WordCraft.ipa` auf das
+   iPad, zum Beispiel über iCloud Drive. Lass die IPA selbst verpackt.
+3. Richte auf Windows **AltServer** und auf dem iPad **AltStore Classic** nach der
+   [Windows-Anleitung des Anbieters](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)
+   ein. Verbinde das entsperrte iPad per USB, bestätige die Verbindung und wähle in AltServer
+   **Install AltStore** und dein iPad aus. Folge den Hinweisen auf dem iPad zum Entwicklerprofil
+   und zum Entwicklermodus.
+4. Lass AltServer auf dem Laptop laufen. Öffne auf dem iPad **AltStore Classic → My Apps → +**
+   und wähle `WordCraft.ipa` aus der App „Dateien“ aus. AltStore signiert die App mit deinem
+   Apple Account und installiert sie. Danach öffnest du **WordCraft** auf dem Home-Bildschirm.
+
+Mit einem kostenlosen Apple Account gilt die Signatur sieben Tage. Öffne vor Ablauf der Frist
+**My Apps → Refresh All**, während das iPad AltServer auf deinem Laptop erreichen kann.
+Die [AltStore-Anleitung zur Verlängerung](https://faq.altstore.io/altstore-classic/your-altstore)
+beschreibt auch die Aktualisierung im Hintergrund.
+
+Die Datei `WordCraft-iPadOS-27.zip` enthält den Quellcode. Für die Installation mit AltStore
+brauchst du die `.ipa` aus dem erfolgreichen Build.
+
+## Optional auf einem Mac selbst kompilieren
+
+Du brauchst einen Mac mit Apple-Chip, Xcode mit dem SDK für iPadOS 27 und Rust ab Version 1.95.
+Installiere Rust mit [rustup](https://rustup.rs/). Für den ersten Build braucht der Mac eine
+Internetverbindung, damit Cargo die im Projekt festgelegten Abhängigkeiten herunterladen kann.
+
+1. Entpacke die ZIP-Datei. Öffne im Terminal den Projektordner, in dem die Datei `Cargo.lock` liegt.
+2. Führe die beiden Befehle aus. Der erste installiert die Rust-Zielplattformen für iPad und Simulator.
+   Der zweite öffnet das Projekt in Xcode.
+
+   ```sh
+   rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+   open apps/wordcraft-ipad/WordCraft.xcodeproj
+   ```
+
+3. Wähle in Xcode das Schema **WordCraft** und als Ausführungsziel einen iPad-Simulator mit iPadOS 27.
+4. Drücke **⌘R**. Xcode erstellt die Rust-Bibliothek und die Swift-Anbindung und startet anschließend die App.
+
+Für einen Test auf deinem eigenen iPad verbindest du es mit dem Mac und wählst es in Xcode als
+Ausführungsziel. Wähle im App-Ziel **WordCraft** unter **Signing & Capabilities** dein Entwicklungsteam
+aus. Trage unter **Bundle Identifier** eine für dein Team verfügbare App-Kennung ein. Drücke dann **⌘R**.
+
+## Ein Dokument bearbeiten
+
+Erstelle in der Dokumentübersicht ein leeres RTF-Dokument oder öffne eine vorhandene RTF-Datei.
+Markiere Text und wähle in der Werkzeugleiste **Fett**, **Kursiv** oder **Unterstreichen**.
+Mit **Suchen** findest du Textstellen im Dokument.
+
+| Aktion | Tastenkürzel |
+|---|---|
+| Fett | ⌘B |
+| Kursiv | ⌘I |
+| Unterstreichen | ⌘U |
+| Suchen | ⌘F |
+| Rückgängig | ⌘Z |
+| Wiederholen | ⇧⌘Z |
+| DOCX-Kopie exportieren | ⇧⌘E |
+
+## Eine DOCX-Datei bearbeiten
+
+1. Erstelle ein **leeres RTF-Dokument**. Sobald es Text enthält, ist der Import deaktiviert.
+2. Wähle **DOCX → DOCX importieren…** und anschließend **DOCX-Datei auswählen…**.
+3. Wähle die Datei in der App „Dateien“ aus. WordCraft lädt eine bearbeitbare Kopie in das RTF-Dokument.
+4. Bearbeite den Text und wähle **DOCX → DOCX-Kopie exportieren…**.
+5. Prüfe den vorgeschlagenen Namen mit dem Zusatz `-Kopie`, wähle den Speicherort und sichere die Datei.
+
+**Bewahre die ursprüngliche DOCX-Datei auf.** Beim Konvertieren können sich Seitenumbrüche und
+aufwendige Formatierungen ändern. Bilder, eingebettete Objekte, Kommentare und nachverfolgte
+Änderungen können verloren gehen. Die iPad-Version verwendet für die Textdarstellung das Layout
+von iPadOS. Die Seitenansicht der Desktop-Version ist noch nicht integriert.
+
+## Die Einrichtung prüfen
+
+Schreibe zwei Absätze, formatiere ein Wort fett und öffne das Dokument nach dem Schließen erneut.
+Prüfe, ob Text und Formatierung erhalten geblieben sind. Probiere die Bildschirmtastatur, die Suche,
+das Drehen des iPads und ein schmales Fenster aus. Öffne eine exportierte DOCX-Kopie in WordCraft
+auf dem Computer und vergleiche sie mit dem Original.
+
+Die Umwandlung zwischen DOCX und RTF kannst du auch ohne Xcode testen. Führe dazu im Projektordner
+`cargo test --locked -p wordcraft-ipad` aus. Die Tests verwenden den DOCX-Leser und -Schreiber der
+Desktop-Version.

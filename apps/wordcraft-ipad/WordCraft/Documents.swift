@@ -1,0 +1,114 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+// FileDocument can save a snapshot on a background queue. Only immutable copies
+// of the text view's storage cross that boundary.
+struct RichDocument: FileDocument, @unchecked Sendable {
+    static var readableContentTypes: [UTType] { [.rtf] }
+    let text: NSAttributedString
+
+    init(text: NSAttributedString = NSAttributedString(string: "")) {
+        self.text = NSAttributedString(attributedString: text)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try self.init(rtf: data)
+    }
+
+    init(rtf: Data) throws {
+        text = try NSAttributedString(
+            data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf],
+            documentAttributes: nil
+        )
+    }
+
+    func rtf() throws -> Data {
+        try text.data(
+            from: NSRange(location: 0, length: text.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: try rtf())
+    }
+}
+
+extension UTType {
+    static let wordCraftDOCX = UTType(filenameExtension: "docx")
+        ?? UTType(importedAs: "org.openxmlformats.wordprocessingml.document", conformingTo: .data)
+}
+
+// Only the exporter receives a DOCX. DocumentGroup autosaves the RTF separately.
+struct DOCXCopy: FileDocument {
+    static var readableContentTypes: [UTType] { [.wordCraftDOCX] }
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = bytes
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+enum DocumentExchange {
+    static func message(for error: Error) -> String? {
+        if let bridgeError = error as? RustString {
+            return NSLocalizedString(bridgeError.toString(), value: String(localized: "The document could not be converted."),
+                                     comment: "Document conversion error")
+        }
+        if let fileError = error as? CocoaError {
+            switch fileError.code {
+            case .userCancelled: return nil
+            case .fileReadNoPermission, .fileWriteNoPermission:
+                return String(localized: "Access to the file was denied.")
+            case .fileReadNoSuchFile, .fileNoSuchFile:
+                return String(localized: "The file could not be found.")
+            case .fileWriteOutOfSpace:
+                return String(localized: "There is not enough space to save the file.")
+            case .fileReadCorruptFile:
+                return String(localized: "The file is empty or damaged.")
+            default: break
+            }
+        }
+        return String(localized: "The file could not be opened or saved.")
+    }
+
+    static func readCopy(from url: URL) throws -> RichDocument {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+
+        var result: Result<Data, Error>?
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { file in
+            result = Result { try Data(contentsOf: file) }
+        }
+        if let coordinationError { throw coordinationError }
+        guard let result else { throw CocoaError(.fileReadUnknown) }
+        return try RichDocument(rtf: convert(result.get(), using: docx_to_rtf))
+    }
+
+    static func export(_ document: RichDocument) throws -> DOCXCopy {
+        try DOCXCopy(data: convert(document.rtf(), using: rtf_to_docx))
+    }
+
+    private static func convert(
+        _ data: Data, using codec: (UnsafeBufferPointer<UInt8>) throws -> RustVec<UInt8>
+    ) throws -> Data {
+        guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        let bytes = try data.withUnsafeBytes { try codec($0.bindMemory(to: UInt8.self)) }
+        return withExtendedLifetime(bytes) { Data(bytes: bytes.as_ptr(), count: bytes.len()) }
+    }
+}

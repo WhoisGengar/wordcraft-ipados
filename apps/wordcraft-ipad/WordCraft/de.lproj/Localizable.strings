@@ -1,0 +1,33 @@
+/* Editor and VoiceOver */
+"Document text" = "Dokumenttext";
+"Bold" = "Fett";
+"Italic" = "Kursiv";
+"Underline" = "Unterstreichen";
+"Find" = "Suchen";
+
+/* Import and export */
+"DOCX" = "DOCX";
+"Import DOCX…" = "DOCX importieren…";
+"Export DOCX Copy…" = "DOCX-Kopie exportieren…";
+"Import into a blank document. Complex layouts and embedded objects may change." = "Der Import ist nur in ein leeres Dokument möglich. Aufwendige Layouts und eingebettete Objekte können sich verändern.";
+"Import DOCX as an editable RTF copy?" = "DOCX-Datei als bearbeitbare RTF-Kopie importieren?";
+"Choose DOCX…" = "DOCX-Datei auswählen…";
+"The original stays in Files. Complex formatting, images and comments may be lost in the copy." = "Das Original bleibt in der App „Dateien“ erhalten. Aufwendige Formatierungen, Bilder und Kommentare können in der Kopie verloren gehen.";
+"Converting document…" = "Dokument wird konvertiert…";
+"-Copy" = "-Kopie";
+
+/* Errors */
+"Document Error" = "Fehler beim Bearbeiten des Dokuments";
+"OK" = "OK";
+"Import requires a blank document." = "Erstelle für den Import ein leeres Dokument.";
+"This DOCX file is encrypted." = "Diese DOCX-Datei ist verschlüsselt. Wähle eine Kopie ohne Passwortschutz aus.";
+"This DOCX file exceeds the import limits." = "Diese DOCX-Datei ist für den Import zu groß oder zu komplex.";
+"This DOCX file could not be read." = "Die DOCX-Datei lässt sich nicht lesen. Prüfe, ob sie vollständig und im DOCX-Format gespeichert ist.";
+"The rich text could not be converted." = "Der formatierte Text lässt sich nicht in das DOCX-Format umwandeln.";
+"The DOCX copy could not be created." = "Die DOCX-Kopie konnte nicht erstellt werden.";
+"The document could not be converted." = "Das Dokument konnte nicht konvertiert werden.";
+"Access to the file was denied." = "WordCraft hat keinen Zugriff auf die Datei. Prüfe die Zugriffsrechte in der App „Dateien“.";
+"The file could not be found." = "Die Datei wurde nicht gefunden. Prüfe, ob sie verschoben oder umbenannt wurde.";
+"There is not enough space to save the file." = "Zum Speichern ist zu wenig Platz verfügbar. Wähle einen anderen Speicherort oder gib Speicherplatz frei.";
+"The file is empty or damaged." = "Die Datei ist leer oder beschädigt.";
+"The file could not be opened or saved." = "Die Datei konnte nicht geöffnet oder gespeichert werden. Prüfe, ob der Speicherort verfügbar ist.";

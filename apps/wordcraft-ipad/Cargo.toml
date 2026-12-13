@@ -1,0 +1,25 @@
+[package]
+name = "wordcraft-ipad"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Native document conversion for the WordCraft iPad editor"
+
+[lib]
+crate-type = ["staticlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-docx.workspace = true
+craft-rtf.workspace = true
+swift-bridge = "0.1.59"
+
+[build-dependencies]
+swift-bridge-build = "0.1.59"
+
+[dev-dependencies]
+wordcraft-doc.workspace = true
+wordcraft-docx.workspace = true

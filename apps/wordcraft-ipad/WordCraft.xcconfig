@@ -1,0 +1,26 @@
+PRODUCT_NAME = WordCraft
+PRODUCT_BUNDLE_IDENTIFIER = com.whoisgengar.wordcraft.ipad
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 2
+IPHONEOS_DEPLOYMENT_TARGET = 27.0
+ARCHS = arm64
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+SWIFT_VERSION = 5.0
+CLANG_ENABLE_MODULES = YES
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = WordCraft/Info.plist
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+
+// Cargo resolves the workspace and its pinned dependencies outside the app folder.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+SWIFT_OBJC_BRIDGING_HEADER = WordCraft/Bridge.h
+HEADER_SEARCH_PATHS = $(inherited) "$(DERIVED_FILE_DIR)/WordCraftRust"
+OTHER_LDFLAGS = $(inherited) "$(DERIVED_FILE_DIR)/WordCraftRust/libwordcraft_ipad.a" -framework Security
