@@ -71,7 +71,7 @@ struct Annotation: Identifiable {
 
 // Draw only in the editor. Printing and PDF use a separate layout manager,
 // and the user's own background colours stay in the document unchanged.
-final class ReviewLayoutManager: NSLayoutManager {
+final class ReviewLayoutManager: PaperLayoutManager {
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
         guard glyphsToShow.length > 0, let storage = textStorage, let container = textContainers.first,
@@ -93,7 +93,7 @@ final class ReviewLayoutManager: NSLayoutManager {
 }
 
 enum EditorPanel: String, Identifiable {
-    case spelling, comments, compose, info, checklist, previousChecklist, writingChecklist, templates, navigation
+    case spelling, comments, compose, info, checklist, previousChecklist, writingChecklist, tourChecklist, templates, navigation
     var id: String { rawValue }
 }
 

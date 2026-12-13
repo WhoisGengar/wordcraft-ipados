@@ -4,6 +4,40 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 3.0 auf dem iPad
+
+Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem
+Windows-Laptop. In AltStore Classic öffnest du **My Apps → +** und wählst die neue
+**WordCraft.ipa** mit dem bisherigen Apple Account. Unter **Datei → Testliste 3.0** findest
+du zwölf Schritte. Die alten Listen bleiben unter **Datei → Frühere Testlisten** verfügbar.
+
+- **Ansicht → Mauszoom** schaltet die Touchfläche einer Magic Mouse zwischen Scrollen
+  und Zoomen um. Bewege den Zeiger über das Blatt und streiche auf der Maus auf und ab.
+  Unten neben dem Minus kannst du den Modus am Maussymbol ebenfalls umschalten.
+  Für vorübergehenden Mauszoom halte beim Scrollen **⌘** gedrückt. Welche Ereignisse
+  iPadOS liefert, hängt von der angeschlossenen Maus und den Systemeinstellungen ab.
+  Der Regler unter **Ansicht** und **− / +** unten funktionieren auch per Mausklick.
+- **Fingerzoom** bleibt unabhängig vom Mausmodus verfügbar. Ziehe zwei Finger auseinander
+  oder zusammen. Der Bereich reicht von 20 bis 500 Prozent. Tippe auf die Prozentzahl,
+  um wieder **Standardansicht (100 %)** zu wählen.
+- **Neue Seite** funktioniert in **Ansicht → Seitenlayout**. Scrolle mit ausgeschaltetem
+  Mauszoom bis zum Ende und ziehe das Blatt mit einem Finger weiter nach oben oder scrolle
+  auf der Maus weiter. Der Ring füllt sich während der Bewegung. Lässt du vor 100 % los,
+  bleibt die Datei unverändert. Bei 100 % kommt genau ein Blatt hinzu.
+  Alternativ wähle **Einfügen → Neue Seite** oder **⌘⇧Eingabe**.
+  Die Seite übernimmt das aktuelle Format, standardmäßig A4. **Rückgängig** entfernt
+  den zuletzt eingefügten Umbruch. Der automatische Umbruch beim Schreiben bleibt erhalten.
+- **Seite X von Y** steht im Seitenlayout unten links. Für den Ausdruck schalte unter
+  **Layout → Seite einrichten** zuerst **Seitenzahlen**, dann **Gesamtseitenzahl anzeigen** ein.
+  Speichere Arbeitsdateien mit manuellen Umbrüchen in WordCraft ab 3.0. Zum Weitergeben
+  verwende PDF oder DOCX. Die Seitenaufteilung kann in anderen Textprogrammen abweichen.
+
+## Planung für Apple Pencil
+
+Die Unterstützung für handschriftliche Notizen und Zeichnen mit dem Apple Pencil ist
+erst **nach der Veröffentlichung von Version 8.0** vorgesehen. Bis einschließlich 8.0
+steht die Bearbeitung über Touch, Maus und Tastatur im Vordergrund.
+
 ## Direkt von 1.2 oder 1.6 auf 2.0 aktualisieren
 
 Ein einziges Update reicht. Sichere wichtige Dateien, lasse WordCraft installiert und wähle

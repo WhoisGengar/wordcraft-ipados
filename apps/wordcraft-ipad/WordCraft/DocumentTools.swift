@@ -16,7 +16,7 @@ extension RichDocument {
                 ?? "[" + block.model.description + "]"
             copy.replaceCharacters(in: range, with: content)
         }
-        return copy.string
+        return copy.string.replacingOccurrences(of: PageBreak.separator, with: "\n\n")
     }
 }
 

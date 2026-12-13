@@ -99,7 +99,7 @@ struct PageLayout: Equatable, Sendable, Codable {
             // This TextKit stack belongs only to the export task. Use the same printable
             // width and line placement as the editor, independent of screen zoom.
             let storage = NSTextStorage(attributedString: text)
-            let manager = NSLayoutManager()
+            let manager = PaperLayoutManager()
             manager.allowsNonContiguousLayout = false
             let container = PaperContainer(size: bodySize)
             container.configure(paper: self, width: bodySize.width)

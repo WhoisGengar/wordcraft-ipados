@@ -10,6 +10,38 @@ extension PageLayout {
     }
 }
 
+// Reserve the Unicode paragraph separator for explicit page boundaries.
+// It acts like a single deletable paragraph end, including in draft mode.
+enum PageBreak {
+    static let separator = "\u{2029}"
+
+    static func follows(_ position: Int, in storage: NSTextStorage?) -> Bool {
+        guard let storage, position > 0, position <= storage.length else { return false }
+        return (storage.string as NSString).character(at: position - 1) == 0x2029
+    }
+
+    static func nextTop(_ y: CGFloat, pitch: CGFloat) -> CGFloat {
+        // TextKit can ask again with an already adjusted proposal.
+        max(1, ceil((y - 0.01) / pitch)) * pitch
+    }
+}
+
+// The insertion point after a trailing separator is an extra line fragment,
+// with no glyphs. It must start on the same sheet in the editor and the PDF.
+class PaperLayoutManager: NSLayoutManager {
+    override func setExtraLineFragmentRect(_ fragmentRect: CGRect, usedRect: CGRect, textContainer: NSTextContainer) {
+        var line = fragmentRect
+        var used = usedRect
+        if let paper = (textContainer as? PaperContainer)?.paper,
+           let storage = textStorage, PageBreak.follows(storage.length, in: storage) {
+            let y = PageBreak.nextTop(line.minY, pitch: paper.pitch)
+            used.origin.y += y - line.minY
+            line.origin.y = y
+        }
+        super.setExtraLineFragmentRect(line, usedRect: used, textContainer: textContainer)
+    }
+}
+
 // One text storage and one selection. Only the line positions change at a page boundary.
 // The text container's origin is the upper left of the first page's printable area.
 final class PaperContainer: NSTextContainer {
@@ -21,6 +53,9 @@ final class PaperContainer: NSTextContainer {
                                    remaining remainingRect: UnsafeMutablePointer<CGRect>?) -> CGRect {
         var rect = proposedRect
         if let paper {
+            if PageBreak.follows(characterIndex, in: layoutManager?.textStorage) {
+                rect.origin.y = PageBreak.nextTop(rect.minY, pitch: paper.pitch)
+            }
             let start = floor(rect.minY / paper.pitch) * paper.pitch
             if rect.minY > start && rect.maxY > start + paper.bodySize.height {
                 rect.origin.y = start + paper.pitch

@@ -41,6 +41,8 @@ pub(super) struct Archive {
     items: Vec<Item>,
     #[serde(default)]
     notes: Vec<crate::review::Note>,
+    #[serde(default, rename = "pageToken")]
+    page_token: Option<String>,
 }
 
 pub(super) fn separate(input: &[u8]) -> Result<(Vec<u8>, Option<Archive>), String> {
@@ -133,6 +135,38 @@ impl Item {
     }
 }
 
+// UIKit can normalize paragraph separators while writing RTF. Bridge
+// explicit breaks using a document-specific marker and real DOCX page runs.
+fn replace_breaks(doc: &mut Document, from: &str, to: &str) -> Result<(), String> {
+    let mut budget = 1000usize;
+    for block in &mut doc.body {
+        let Block::Para(p) = Arc::make_mut(block) else { continue };
+        let matches: Vec<_> = p.text.match_indices(from).take(budget + 1).map(|(at, _)| at).collect();
+        budget = budget.checked_sub(matches.len()).ok_or(INVALID)?;
+        for at in matches.into_iter().rev() {
+            p.delete(at, at + from.len()).map_err(|_| INVALID)?;
+            p.insert_text(at, to, &Default::default()).map_err(|_| INVALID)?;
+        }
+    }
+    Ok(())
+}
+
+fn page_marker(doc: &mut Document) -> Result<Option<String>, String> {
+    let contains = |s: &str| doc.body.iter().filter_map(|b| b.as_para()).any(|p| p.text.contains(s));
+    if !contains("\u{000c}") {
+        return Ok(None);
+    }
+    let mut marker = String::from("WCPageBreakEnd");
+    while contains(&marker) {
+        if marker.len() >= 72 {
+            return Err(INVALID.into());
+        }
+        marker.push('x');
+    }
+    replace_breaks(doc, "\u{000c}", &marker)?;
+    Ok(Some(marker))
+}
+
 impl Archive {
     pub(super) fn apply(self, doc: &mut Document) -> Result<(), String> {
         let l = self.layout;
@@ -154,6 +188,12 @@ impl Archive {
         s.footer = margin / 2.;
         s.headers.default = header;
         s.footers.default = footer;
+        if let Some(marker) = self.page_token {
+            if !marker.starts_with("WCPage") || marker.len() > 80 || !marker.is_ascii() {
+                return Err(INVALID.into());
+            }
+            replace_breaks(doc, &marker, "\u{000c}")?;
+        }
         crate::review::restore(doc, self.notes)?;
         if self.items.is_empty() {
             return Ok(());
@@ -290,9 +330,10 @@ pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
         items.push(item);
     }
     let notes = crate::review::extract(&mut doc)?;
+    let page_token = page_marker(&mut doc)?;
     let mut rtf = craft_rtf::doc::export(&doc).into_bytes();
     let at = rtf.iter().rposition(|&c| c == b'}').ok_or(INVALID)?;
-    let json = serde_json::to_vec(&Archive { layout, items, notes }).map_err(|_| INVALID)?;
+    let json = serde_json::to_vec(&Archive { layout, items, notes, page_token }).map_err(|_| INVALID)?;
     let encoded = STANDARD.encode(json);
     if encoded.len() > LIMIT {
         return Err(INVALID.into());
@@ -344,6 +385,22 @@ mod tests {
             assert_eq!(layout.footer, "Route / Nord");
             assert!(layout.numbered && layout.show_total);
             file = rtf_to_docx(&rtf).unwrap();
+        }
+    }
+
+    #[test]
+    fn manual_breaks_keep_empty_sheets_and_never_consume_literal_text() {
+        let text = "WCPageBreakEnd 🚲\u{c}\u{c}Küste\u{c}";
+        let mut doc = Document::from_text("");
+        doc.body = vec![para_block(Paragraph::with_text(text, Default::default()))];
+        let mut file = craft_docx::write(&doc).unwrap();
+        for _ in 0..2 {
+            let rtf = docx_to_rtf(&file).unwrap();
+            let marker = separate(&rtf).unwrap().1.unwrap().page_token.unwrap();
+            assert_ne!(marker, "WCPageBreakEnd");
+            file = rtf_to_docx(&rtf).unwrap();
+            let copy = craft_docx::read(&file).unwrap();
+            assert_eq!(copy.body[0].as_para().unwrap().text, text);
         }
     }
 

@@ -318,6 +318,17 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var viewOptions: some View {
+        Toggle(isOn: $controls.mouseZoom) {
+            Label("Mouse zoom", systemImage: controls.mouseZoom ? "computermouse.fill" : "computermouse")
+        }
+        .toggleStyle(.switch).fixedSize().padding(.horizontal, 8)
+        .help("Zoom by scrolling over the page")
+        Slider(value: Binding(get: { Double(controls.zoom) }, set: { controls.setZoom(CGFloat($0)) }),
+               in: 0.2...5, step: 0.05)
+            .frame(width: 132, height: 44)
+            .accessibilityLabel("Zoom")
+            .accessibilityValue(Text(verbatim: String(Int((controls.zoom * 100).rounded())) + " %"))
+        Divider().frame(height: 32)
         Button("Navigation", systemImage: "list.bullet.indent") { controls.panel = .navigation }
             .padding(.horizontal, 8).frame(minHeight: 44)
         Button("Whole page", systemImage: "doc") { controls.fitPaper(wholePage: true) }
@@ -338,6 +349,9 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var insert: some View {
         HStack(spacing: 22) {
+            Button("New page", systemImage: "doc.badge.plus") { controls.appendSheet() }
+                .disabled(!controls.paged || controls.pageCount >= 1000)
+                .help("Append a page at the end")
             ObjectTools(controls: controls)
             Divider().frame(height: 34)
             Button("Date", systemImage: "calendar") { insertDate(date: .long, time: .none) }
@@ -381,10 +395,11 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 2.0", systemImage: "checklist") { controls.panel = .checklist }
+            Button("Test checklist 3.0", systemImage: "checklist") { controls.panel = .checklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
+                Button("Test checklist 2.0") { controls.panel = .tourChecklist }
                 Button("Test checklist 1.6") { controls.panel = .writingChecklist }
                 Button("Test checklist 1.2") { controls.panel = .previousChecklist }
             } label: { Label("Older checklists", systemImage: "clock.arrow.circlepath") }
@@ -429,7 +444,7 @@ private struct ZoomTools: View {
             .keyboardShortcut("-")
             Menu {
                 Button("Reset zoom") { controls.setZoom(1) }.keyboardShortcut("0")
-                ForEach([50, 75, 100, 125, 150, 200, 250, 300], id: \.self) { value in
+                ForEach([20, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500], id: \.self) { value in
                     Button(String(value) + " %") { controls.setZoom(CGFloat(value) / 100) }
                 }
             } label: {
@@ -442,7 +457,7 @@ private struct ZoomTools: View {
             Button { controls.setZoom(controls.zoom + 0.1) } label: {
                 Image(systemName: "plus").frame(width: 44, height: 44)
             }
-            .disabled(controls.zoom >= 3)
+            .disabled(controls.zoom >= 5)
             .accessibilityLabel("Zoom in")
             .help("Zoom in")
             .keyboardShortcut("+")
@@ -476,6 +491,10 @@ struct EditorStatus: View {
                         Button("Next page") { controls.go(to: controls.currentPage + 1) }
                             .disabled(controls.currentPage >= controls.pageCount)
                         Button("Last page") { controls.go(to: controls.pageCount) }
+                        Divider()
+                        Button("New page", systemImage: "doc.badge.plus") { controls.appendSheet() }
+                            .disabled(controls.pageCount >= 1000)
+                            .keyboardShortcut(.return, modifiers: [.command, .shift])
                     } label: {
                         HStack(spacing: 4) {
                             Text("Page")
@@ -501,6 +520,16 @@ struct EditorStatus: View {
                 }
                 .keyboardShortcut("w", modifiers: [.command, .option])
                 Spacer(minLength: 0)
+                Button { controls.mouseZoom.toggle() } label: {
+                    Image(systemName: controls.mouseZoom ? "computermouse.fill" : "computermouse")
+                        .frame(width: 44, height: 44)
+                        .background(controls.mouseZoom ? Color.accentColor.opacity(0.16) : .clear,
+                                    in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityLabel("Mouse zoom")
+                .accessibilityValue(controls.mouseZoom ? Text("Mouse zoom on") : Text("Mouse zoom off"))
+                .accessibilityAddTraits(controls.mouseZoom ? .isSelected : [])
+                .help("Mouse zoom")
                 ZoomTools(controls: controls)
                 Button {
                     controls.paged.toggle()
@@ -517,7 +546,7 @@ struct EditorStatus: View {
                     .keyboardShortcut("f")
                     .frame(minWidth: 44, minHeight: 44)
             }
-            .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in max(490, length - 20) }
+            .containerRelativeFrame(.horizontal, alignment: .leading) { length, _ in max(620, length - 20) }
             .padding(.horizontal, 10)
         }
         .fixedSize(horizontal: false, vertical: true)

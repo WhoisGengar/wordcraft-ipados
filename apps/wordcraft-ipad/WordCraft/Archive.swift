@@ -10,6 +10,7 @@ struct ObjectArchive: Codable {
     var layout: PageLayout
     var items: [DocumentObject] = []
     var notes: [ReviewNote]?
+    var pageToken: String?
 
     static func read(_ data: Data) throws -> RichDocument {
         var body = data
@@ -38,6 +39,12 @@ struct ObjectArchive: Codable {
             text.replaceCharacters(in: found, with: NSAttributedString(attachment: attachment))
             location = found.location + 1
         }
+        if let token = archive.pageToken {
+            guard token.hasPrefix("WCPage"), token.utf8.count <= 80 else { throw ArchiveError.object }
+            let count = text.mutableString.replaceOccurrences(of: token, with: PageBreak.separator, options: .literal,
+                                                               range: NSRange(location: 0, length: text.length))
+            guard count > 0 else { throw ArchiveError.object }
+        }
         try Annotation.restore(archive.notes ?? [], to: text)
         return RichDocument(text: text, layout: archive.layout)
     }
@@ -64,6 +71,17 @@ struct ObjectArchive: Codable {
         }
         guard !invalid else { throw ArchiveError.object }
         guard archive.items.count <= 128 else { throw ArchiveError.size }
+        let raw = text.string as NSString
+        var position = 0
+        while position < raw.length {
+            let next = raw.range(of: PageBreak.separator, options: .literal,
+                                 range: NSRange(location: position, length: raw.length - position))
+            guard next.location != NSNotFound else { break }
+            let token = archive.pageToken ?? "WCPage" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+            archive.pageToken = token
+            replacements.append((next, token))
+            position = NSMaxRange(next)
+        }
         let annotations = Annotation.all(in: text)
         guard annotations.count <= 1024 else { throw ArchiveError.comment }
         var notes: [ReviewNote] = []

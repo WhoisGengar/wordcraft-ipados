@@ -91,6 +91,7 @@ struct DocumentEditor: View {
                 case .comments, .compose: CommentsPanel(controls: editing, compose: panel == .compose)
                 case .info: DocumentInfo(source: document, fileURL: fileURL, controls: editing)
                 case .checklist: TestChecklist()
+                case .tourChecklist: TestChecklist(version: .tour)
                 case .previousChecklist: TestChecklist(version: .review)
                 case .writingChecklist: TestChecklist(version: .writing)
                 case .templates: TemplateGallery(controls: editing)

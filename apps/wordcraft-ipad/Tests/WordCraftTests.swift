@@ -1091,13 +1091,210 @@ extension WordCraftTests {
         XCTAssertEqual(navigation.topItem?.title, expected)
         XCTAssertTrue(TestProgress().report(version: .review).contains("WordCraft 1.2"))
         XCTAssertTrue(TestProgress().report(version: .writing).contains("WordCraft 1.6"))
-        XCTAssertTrue(TestProgress().report.contains("WordCraft 2.0"))
+        XCTAssertTrue(TestProgress().report(version: .tour).contains("WordCraft 2.0"))
+        XCTAssertTrue(TestProgress().report.contains("WordCraft 3.0"))
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = version == .tour ? "Testliste" : "Liste" + version.rawValue
+        attachment.name = version == .gestures ? "Testliste" : "Liste" + version.rawValue
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+    @MainActor
+    func testGestureChecklistIsVisibleOnIPad() async throws {
+        try await checkListScreen(version: .gestures, expected: "Testliste 3.0")
+    }
+
+    func testPullOnlyCountsDistanceAfterBottomAndCanBeReversed() {
+        var pull = SheetPull()
+        pull.begin(translation: 0, atBottom: false)
+        XCTAssertFalse(pull.update(translation: -420, atBottom: false))
+        XCTAssertFalse(pull.update(translation: -440, atBottom: true))
+        XCTAssertEqual(pull.progress, 0)
+        XCTAssertFalse(pull.update(translation: -440 - SheetPull.distance / 2, atBottom: true))
+        XCTAssertEqual(pull.progress, 0.5, accuracy: 0.001)
+        XCTAssertFalse(pull.update(translation: -440, atBottom: true))
+        XCTAssertEqual(pull.progress, 0)
+        XCTAssertTrue(pull.update(translation: -440 - SheetPull.distance, atBottom: true))
+        XCTAssertFalse(pull.update(translation: -1000, atBottom: true))
+        pull.begin(translation: 0, atBottom: true)
+        XCTAssertFalse(pull.completed)
+        XCTAssertTrue(pull.update(translation: -SheetPull.distance, atBottom: true))
+    }
+
+    @MainActor
+    func testWheelZoomIsOptInAndTouchScrollingRemainsSeparate() throws {
+        let view = PaperTextView.make()
+        let controls = EditingControls()
+        controls.view = view
+        let surface = EditorSurface(editor: view, controls: controls)
+        let zoom = try XCTUnwrap(surface.gestureRecognizers?.compactMap { $0 as? UIPanGestureRecognizer }.first)
+        XCTAssertTrue(zoom.allowedTouchTypes.isEmpty)
+        XCTAssertTrue(zoom.allowedScrollTypesMask.contains(.continuous))
+        XCTAssertTrue(zoom.allowedScrollTypesMask.contains(.discrete))
+        XCTAssertFalse(MouseMagnification.accepts(enabled: false, modifiers: []))
+        XCTAssertTrue(MouseMagnification.accepts(enabled: false, modifiers: [.command]))
+        XCTAssertTrue(MouseMagnification.accepts(enabled: true, modifiers: []))
+        let factor = MouseMagnification.factor(from: 1, translation: 120)
+        XCTAssertGreaterThan(factor, 1)
+        XCTAssertEqual(MouseMagnification.factor(from: factor, translation: -120), 1, accuracy: 0.001)
+        controls.setZoom(.infinity)
+        XCTAssertEqual(controls.zoom, 1)
+        controls.setZoom(6)
+        XCTAssertEqual(controls.zoom, 5)
+    }
+
+    @MainActor
+    func testPullCancelsOrAddsExactlyOneBlankSheetAndPreservesSelectionOnUndo() throws {
+        let view = PaperTextView.make()
+        let controls = EditingControls()
+        controls.view = view
+        let surface = EditorSurface(editor: view, controls: controls)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let controller = UIViewController()
+        window.rootViewController = controller
+        controller.view.addSubview(surface)
+        window.makeKeyAndVisible()
+        surface.frame = CGRect(x: 0, y: 0, width: 720, height: 610)
+        view.text = "Erste Seite 🚲"
+        let old = try XCTUnwrap(view.text)
+        view.selectedRange = NSRange(location: 0, length: 5)
+        view.invalidatePages()
+        surface.layoutIfNeeded()
+        let undo = try XCTUnwrap(view.undoManager)
+        undo.removeAllActions()
+        surface.handlePull(state: .began, translation: 0, atBottom: true)
+        surface.handlePull(state: .changed, translation: -70, atBottom: true)
+        let indicator = try XCTUnwrap(descendant(SheetIndicator.self, in: surface))
+        XCTAssertFalse(indicator.isHidden)
+        XCTAssertNotNil(indicator.accessibilityValue)
+        surface.handlePull(state: .ended, translation: -75, atBottom: true)
+        XCTAssertTrue(indicator.isHidden)
+        XCTAssertEqual(view.text, old)
+        surface.handlePull(state: .began, translation: 0, atBottom: true)
+        surface.handlePull(state: .changed, translation: -130, atBottom: true)
+        surface.handlePull(state: .changed, translation: -390, atBottom: true)
+        surface.handlePull(state: .ended, translation: -400, atBottom: true)
+        XCTAssertEqual(view.text, old + PageBreak.separator)
+        XCTAssertEqual(view.sheetCount, 2)
+        XCTAssertEqual(view.selectedRange.location, view.textStorage.length)
+        controls.undo()
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.text, old)
+        XCTAssertEqual(view.sheetCount, 1)
+        XCTAssertEqual(view.selectedRange, NSRange(location: 0, length: 5))
+        controls.redo()
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.sheetCount, 2)
+        controls.paged = false
+        XCTAssertFalse(controls.appendSheet())
+        XCTAssertEqual(view.text, old + PageBreak.separator)
+    }
+
+    @MainActor
+    func testConsecutiveBreaksTypingReopeningAndPrinting() throws {
+        let view = PaperTextView.make()
+        let controls = EditingControls()
+        controls.view = view
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 520)
+        view.text = "Küste 🚆"
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        XCTAssertTrue(controls.appendSheet())
+        XCTAssertTrue(controls.appendSheet())
+        XCTAssertEqual(view.sheetCount, 3)
+        view.insertText("Dritte Seite")
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        let manager = view.layoutManager
+        let glyph = manager.glyphIndexForCharacter(at: view.textStorage.length - 1)
+        let frame = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        XCTAssertEqual(controls.layout.pageIndex(at: frame.minY), 2)
+        XCTAssertTrue(controls.appendSheet())
+        XCTAssertEqual(view.sheetCount, 4)
+        let index = NavigationIndex(view: view, paper: controls.layout)
+        XCTAssertEqual(index.pages.count, 4)
+        let source = RichDocument(text: view.attributedText)
+        let saved = try RichDocument(rtf: source.rtf())
+        XCTAssertEqual(saved.text.string, source.text.string)
+        let bytes = try DocumentExchange.export(saved).data
+        let imported = try DocumentExchange.readCopy(from: temporaryCopy(bytes))
+        XCTAssertEqual(imported.text.string, source.text.string)
+        let docx = XCTAttachment(data: bytes, uniformTypeIdentifier: "org.openxmlformats.wordprocessingml.document")
+        docx.name = "Umbrueche"
+        docx.lifetime = .keepAlways
+        add(docx)
+        for doc in [saved, imported] {
+            var paper = PageLayout()
+            paper.totalEnabled = true
+            let data = try paper.render(doc).data
+            let pdf = try XCTUnwrap(PDFDocument(data: data))
+            XCTAssertEqual(pdf.pageCount, 4)
+            XCTAssertTrue(pdf.page(at: 0)?.string?.contains("Küste") == true)
+            XCTAssertTrue(pdf.page(at: 2)?.string?.contains("Dritte Seite") == true)
+            XCTAssertTrue(pdf.page(at: 3)?.string?.contains("Seite 4 von 4") == true)
+            if doc.text === saved.text {
+                let proof = XCTAttachment(data: data, uniformTypeIdentifier: "com.adobe.pdf")
+                proof.name = "UmbruechePDF"
+                proof.lifetime = .keepAlways
+                add(proof)
+            }
+        }
+    }
+
+    @MainActor
+    func testBlankDocumentCanStartWithABlankPageAndDeleteIt() throws {
+        let view = PaperTextView.make()
+        let controls = EditingControls()
+        controls.view = view
+        view.frame = CGRect(x: 0, y: 0, width: 620, height: 450)
+        view.layoutIfNeeded()
+        XCTAssertTrue(controls.appendSheet())
+        XCTAssertEqual(view.sheetCount, 2)
+        let saved = try RichDocument(rtf: RichDocument(text: view.attributedText).rtf())
+        XCTAssertEqual(saved.text.string, PageBreak.separator)
+        let pdf = try XCTUnwrap(PDFDocument(data: saved.layout.render(saved).data))
+        XCTAssertEqual(pdf.pageCount, 2)
+        view.deleteBackward()
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.sheetCount, 1)
+        XCTAssertTrue(view.text.isEmpty)
+    }
+
+    @MainActor
+    func testProgressRingInEditor() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let title = NSAttributedString(string: "Am Hafen", attributes: [.font: UIFont.boldSystemFont(ofSize: 24)])
+        let editor = NavigationStack {
+            DocumentEditor(document: .constant(RichDocument(text: title)), fileURL: nil)
+                .navigationTitle("Ausflug").navigationBarTitleDisplayMode(.inline)
+        }
+        window.rootViewController = UIHostingController(rootView: editor)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await settleEditor(in: window)
+        let surface = try XCTUnwrap(descendant(EditorSurface.self, in: window))
+        let view = surface.editor
+        view.contentOffset = view.bounded(CGPoint(x: 0, y: view.contentSize.height))
+        surface.handlePull(state: .began, translation: 0, atBottom: true)
+        surface.handlePull(state: .changed, translation: -SheetPull.distance * 0.75, atBottom: true)
+        let ring = try XCTUnwrap(descendant(SheetIndicator.self, in: surface))
+        XCTAssertEqual(ring.accessibilityValue, "75%")
+        XCTAssertTrue(surface.bounds.contains(ring.frame))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Seitenring"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        surface.handlePull(state: .cancelled, translation: 0, atBottom: true)
+        XCTAssertTrue(ring.isHidden)
     }
 }

@@ -2,7 +2,7 @@ import UIKit
 
 // The text view owns all scrolling. Zoom changes the viewport measured in paper
 // points, never the text attributes, the paper container or its line breaks.
-final class EditorSurface: UIView {
+final class EditorSurface: UIView, UIGestureRecognizerDelegate {
     let editor: PaperTextView
     let controls: EditingControls
     private var paper: PageLayout? = PageLayout()
@@ -12,6 +12,13 @@ final class EditorSurface: UIView {
     private var pinchPaperPoint: CGPoint?
     private var pinchLocation: CGPoint?
     private let objects = ObjectInteraction()
+    private let indicator = SheetIndicator()
+    private var pull = SheetPull()
+    private var trackingPull = false
+    private var wheelActive = false
+    private var wheelStart: CGFloat = 1
+    private var wheelOrigin: CGFloat = 0
+    private var hideIndicator: Task<Void, Never>?
 
     init(editor: PaperTextView, controls: EditingControls) {
         self.editor = editor
@@ -25,6 +32,16 @@ final class EditorSurface: UIView {
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(magnify(_:)))
         addGestureRecognizer(pinch)
         editor.panGestureRecognizer.maximumNumberOfTouches = 1
+        editor.panGestureRecognizer.addTarget(self, action: #selector(pullAtEnd(_:)))
+        addSubview(indicator)
+        // Only indirect scrolling. Touch pans and pinches stay with the
+        // text view and its existing two-finger recognizer.
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(scrollZoom(_:)))
+        wheel.allowedTouchTypes = []
+        wheel.allowedScrollTypesMask = .all
+        wheel.delegate = self
+        addGestureRecognizer(wheel)
+        editor.panGestureRecognizer.require(toFail: wheel)
         let tap = UITapGestureRecognizer(target: self, action: #selector(clearSelection))
         tap.cancelsTouchesInView = false
         editor.addGestureRecognizer(tap)
@@ -39,33 +56,125 @@ final class EditorSurface: UIView {
 
     func configure(paper: PageLayout?, zoom: CGFloat) {
         let changed = self.paper != paper || self.zoom != zoom
+        if self.paper != paper { cancelPull() }
         self.paper = paper
         self.zoom = zoom
         if changed { setNeedsLayout() }
         objects.updateSelection()
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+        event.type == .scroll && MouseMagnification.accepts(enabled: controls.mouseZoom, modifiers: event.modifierFlags)
+    }
+
+    private func zoomAroundAnchor(_ target: CGFloat, at location: CGPoint) {
+        pinchLocation = location
+        controls.setZoom(target)
+        zoom = controls.zoom
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
+
+    private func clearAnchor() {
+        pinchLocation = nil
+        pinchPaperPoint = nil
+    }
+
+    @objc private func scrollZoom(_ wheel: UIPanGestureRecognizer) {
+        let y = wheel.translation(in: self).y
+        switch wheel.state {
+        case .began:
+            cancelPull()
+            wheelActive = true
+            wheelStart = zoom
+            wheelOrigin = y
+            let pointer = wheel.location(in: self)
+            let anchor = bounds.contains(pointer) && pointer != .zero ? pointer : CGPoint(x: bounds.midX, y: bounds.midY)
+            pinchPaperPoint = convert(anchor, to: editor)
+            pinchLocation = anchor
+            // A discrete wheel tick may have no changed phase.
+            if y != 0 {
+                wheelOrigin = 0
+                zoomAroundAnchor(MouseMagnification.factor(from: wheelStart, translation: y), at: anchor)
+            }
+        case .changed, .ended:
+            if let point = pinchLocation, wheelActive {
+                zoomAroundAnchor(MouseMagnification.factor(from: wheelStart, translation: y - wheelOrigin), at: point)
+            }
+            if wheel.state == .ended { wheelActive = false; clearAnchor() }
+        default:
+            wheelActive = false
+            clearAnchor()
+        }
+    }
+
     @objc private func magnify(_ pinch: UIPinchGestureRecognizer) {
         switch pinch.state {
         case .began:
+            cancelPull()
             startZoom = zoom
             pinchPaperPoint = pinch.location(in: editor)
-        case .changed, .ended:
-            pinchLocation = pinch.location(in: self)
-            controls.setZoom(startZoom * pinch.scale)
-            zoom = controls.zoom
-            setNeedsLayout()
-            layoutIfNeeded()
-            if pinch.state == .ended { pinchPaperPoint = nil; pinchLocation = nil }
+        case .changed:
+            zoomAroundAnchor(startZoom * pinch.scale, at: pinch.location(in: self))
+        case .ended:
+            // Once a finger lifts the centroid can jump to the remaining
+            // finger. Use the last two-finger position for the final update.
+            if let location = pinchLocation { zoomAroundAnchor(startZoom * pinch.scale, at: location) }
+            clearAnchor()
         default:
-            pinchPaperPoint = nil
-            pinchLocation = nil
+            clearAnchor()
+        }
+    }
+
+    private func cancelPull() {
+        trackingPull = false
+        pull = SheetPull()
+        hideIndicator?.cancel()
+        indicator.display(0)
+    }
+
+    @objc private func pullAtEnd(_ pan: UIPanGestureRecognizer) {
+        let bottom = max(0, editor.contentSize.height + editor.adjustedContentInset.bottom - editor.bounds.height)
+        let atBottom = editor.contentOffset.y >= bottom - 1
+        handlePull(state: pan.state, translation: pan.translation(in: self).y, atBottom: atBottom)
+    }
+
+    func handlePull(state: UIGestureRecognizer.State, translation: CGFloat, atBottom: Bool) {
+        guard paper != nil, controls.paged, editor.isEditable, editor.markedTextRange == nil,
+              pinchPaperPoint == nil, !wheelActive else { cancelPull(); return }
+        if state == .began {
+            cancelPull()
+            trackingPull = true
+            pull.begin(translation: translation, atBottom: atBottom)
+            return
+        }
+        guard trackingPull else { return }
+        guard state == .changed || state == .ended else { cancelPull(); return }
+        let crossed = pull.update(translation: translation, atBottom: atBottom)
+        if !pull.completed || crossed { indicator.display(pull.progress) }
+        if crossed {
+            guard controls.appendSheet() else { cancelPull(); return }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            hideIndicator = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                self?.indicator.display(0)
+            }
+        }
+        if state == .ended {
+            trackingPull = false
+            if pull.completed {
+                controls.go(to: editor.sheetCount)
+            } else {
+                indicator.display(0)
+            }
         }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 1, bounds.height > 1 else { return }
+        indicator.center = CGPoint(x: bounds.midX, y: max(34, bounds.maxY - 58))
         let width = paper.map { $0.bounds.width + 2 * PaperTextView.edge } ?? bounds.width
         let baseline = paper == nil ? 1 : min(1.15, bounds.width / width)
         let factor = max(0.05, baseline * zoom)
@@ -103,6 +212,6 @@ final class EditorSurface: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { objects.cancelDrag() }
+        if window == nil { objects.cancelDrag(); cancelPull(); clearAnchor() }
     }
 }

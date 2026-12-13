@@ -17,15 +17,40 @@ final class EditingControls: ObservableObject {
     @Published var paged = true
     @Published var objectDraft: Draft?
     @Published var selectedObject: ObjectTarget?
+    @Published var mouseZoom = false
     @Published var zoom: CGFloat = 1
 
     func setZoom(_ factor: CGFloat) {
-        zoom = min(3, max(0.2, factor))
+        guard factor.isFinite else { return }
+        let value = min(5, max(0.2, factor))
+        if value != zoom { zoom = value }
     }
 
     @Published var layout = PageLayout()
     @Published private(set) var currentPage = 1
     @Published private(set) var pageCount = 1
+
+    // A pull always appends at the document end. Never replace a selection
+    // left behind on an earlier sheet, even while the keyboard is hidden.
+    @discardableResult
+    func appendSheet() -> Bool {
+        guard paged, let view = view as? PaperTextView, view.isEditable, view.markedTextRange == nil,
+              view.sheetCount < 1000 else { return false }
+        selectedObject = nil
+        let end = NSRange(location: view.textStorage.length, length: 0)
+        let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17),
+                                                         .foregroundColor: UIColor.black]
+        let separator = NSAttributedString(string: PageBreak.separator, attributes: attributes)
+        apply(separator, at: end, selection: NSRange(location: end.location + 1, length: 0))
+        view.typingAttributes = attributes
+        view.invalidatePages()
+        view.layoutIfNeeded()
+        showPage(view.sheetCount, of: view.sheetCount)
+        let point = CGPoint(x: 0, y: CGFloat(view.sheetCount - 1) * layout.pitch)
+        view.setContentOffset(view.bounded(point), animated: !UIAccessibility.isReduceMotionEnabled && !view.isDragging)
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "New page") + " " + String(view.sheetCount))
+        return true
+    }
 
     func showPage(_ page: Int, of count: Int) {
         if currentPage != page { currentPage = page }
@@ -211,7 +236,7 @@ final class EditingControls: ObservableObject {
             let block = try BlockAttachment(object)
             let separator = NSAttributedString(string: "\n", attributes: [.font: UIFont.systemFont(ofSize: 17)])
             let string = storage.string as NSString
-            if target == nil && range.location > 0 && string.character(at: range.location - 1) != 10 {
+            if target == nil && range.location > 0 && ![10, 0x2029].contains(string.character(at: range.location - 1)) {
                 result.append(separator)
             }
             result.append(NSAttributedString(attachment: block))
@@ -233,6 +258,7 @@ final class EditingControls: ObservableObject {
             controls.apply(previous, at: replacement, selection: oldSelection)
         }
         view.textStorage.replaceCharacters(in: range, with: value)
+        (view as? PaperTextView)?.invalidatePages()
         view.selectedRange = selection
         view.delegate?.textViewDidChange?(view)
         refresh()
