@@ -1,0 +1,58 @@
+name: WordCraft für iPad
+
+on:
+  push:
+    branches: [ipad/wordcraft-27]
+    paths:
+      - 'apps/wordcraft-ipad/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/ipad.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipad:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Werkzeugversionen prüfen und iPad-Ziel installieren
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          rustup target add aarch64-apple-ios
+
+      - name: App für iPadOS 27 kompilieren
+        run: |
+          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
+            -scheme WordCraft -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Unsignierte IPA erstellen und prüfen
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir Payload
+          ditto DerivedData/Build/Products/Release-iphoneos/WordCraft.app Payload/WordCraft.app
+          test -x Payload/WordCraft.app/WordCraft
+          test -f Payload/WordCraft.app/de.lproj/Localizable.strings
+          plutil -lint Payload/WordCraft.app/Info.plist
+          xcrun lipo Payload/WordCraft.app/WordCraft -verify_arch arm64
+          ditto -c -k --keepParent --norsrc Payload WordCraft.ipa
+          unzip -tq WordCraft.ipa
+
+      - name: IPA für die lokale Signierung bereitstellen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WordCraft-iPad-unsigned
+          path: ${{ runner.temp }}/WordCraft.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
