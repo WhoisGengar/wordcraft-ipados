@@ -51,7 +51,7 @@ struct TableGrid: View {
     @FocusState private var focus: Int?
 
     var body: some View {
-        Section("Cell contents") {
+        Section {
             ScrollView(.horizontal) {
                 VStack(spacing: 5) {
                     HStack(spacing: 5) {
@@ -78,6 +78,8 @@ struct TableGrid: View {
                     self.prior = nil
                 }
             }
+        } header: {
+            Text("Cell contents")
         } footer: {
             Text("Use the numbers for rows or the letters for columns. Sorting keeps the emphasized header at the top.")
         }
