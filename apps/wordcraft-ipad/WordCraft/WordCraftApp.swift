@@ -11,7 +11,7 @@ struct WordCraftApp: App {
     }
 }
 
-private struct DocumentEditor: View {
+struct DocumentEditor: View {
     @Binding var document: RichDocument
     let fileURL: URL?
     @StateObject private var editing = EditingControls()

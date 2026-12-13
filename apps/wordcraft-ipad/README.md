@@ -92,3 +92,12 @@ auf dem Computer und vergleiche sie mit dem Original.
 Die Umwandlung zwischen DOCX und RTF kannst du auch ohne Xcode testen. Führe dazu im Projektordner
 `cargo test --locked -p wordcraft-ipad` aus. Die Tests verwenden den DOCX-Leser und -Schreiber der
 Desktop-Version.
+
+## Automatischer Test auf dem Cloud-Mac
+
+Im GitHub-Lauf prüft der Auftrag **simulator** die App auf einem simulierten iPad mit iPadOS 27.
+Der Test öffnet einen formatierten Beispieltext nach dem Export als DOCX erneut im Editor.
+Er prüft Absätze, Umlaute, Schriftgrößen, Fettdruck, die deutsche VoiceOver-Beschriftung und die
+Fehlermeldung bei einer beschädigten DOCX-Datei. Unter **Artifacts → WordCraft-iPad-Test**
+findest du ein Bildschirmfoto des Editors und die Testergebnisse. Die Dateiauswahl, die Installation
+und das automatische Speichern auf deinem iPad prüfst du mit den Schritten oben.
