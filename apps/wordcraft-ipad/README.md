@@ -4,6 +4,12 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## Direkt von 0.3 oder 0.4 auf 0.8 aktualisieren
+
+Sichere deine Dokumente. Lass die alte App installiert. Starte AltServer am Laptop und
+verbinde das entsperrte iPad. Verwende denselben Apple Account und wähle in AltStore
+unter **My Apps → +** die neue **WordCraft.ipa** aus. Du brauchst keine Zwischenversionen.
+
 ## Mit Windows und einem iPad starten
 
 Für die vollständige App mit DOCX brauchst du ein iPad mit iPadOS 27, deinen Windows-Laptop,
@@ -55,19 +61,18 @@ aus. Trage unter **Bundle Identifier** eine für dein Team verfügbare App-Kennu
 
 ## Auf Papierseiten schreiben
 
-Version 0.4 öffnet den Editor im Seitenlayout mit A4 im Hochformat und 20 mm Rand. Wenn du das
+Version 0.8 öffnet den Editor im Seitenlayout mit A4 im Hochformat und 20 mm Rand. Wenn du das
 Seitenende erreichst, läuft der Text automatisch auf dem nächsten Blatt weiter. Markiere und
 lösche über die Blattgrenze hinweg wie in einem einzigen Text. Die grauen Abstände zwischen den
 Blättern sind keine Leerzeilen. Tippe unten auf die Seitenangabe, um zu blättern.
 
 Unter **Layout → Seite einrichten** wählst du Papierformat, Ausrichtung, Ränder und Seitenzahlen.
-Die Druckvorschau verwendet dieselben Einstellungen. Sie gelten für das geöffnete Fenster und
-werden beim Schließen nicht in der RTF-Datei gespeichert.
+Die Druckvorschau verwendet dieselben Einstellungen. WordCraft speichert sie zusammen mit dem Text in der RTF-Datei.
 
 In einem schmalen Fenster kannst du mit **Ansicht → Entwurf** die ganze Breite zum Schreiben
 nutzen. Mit **Ansicht → Seitenlayout** siehst du die Blätter wieder.
 
-## Das Menüband in Version 0.4 verwenden
+## Das Menüband in Version 0.8 verwenden
 
 Tippe mit dem Finger oder klicke mit der Maus oder dem Trackpad auf einen Reiter. Du kannst
 während der Arbeit zwischen den Eingabegeräten wechseln. In einem schmalen Fenster wischst du
@@ -76,7 +81,7 @@ die Reiter oder die Befehle seitlich. Mit dem Pfeil rechts blendest du das Menü
 | Reiter | Was du dort machen kannst |
 |---|---|
 | Start | Schriftart, Größe, Fett, Kursiv, Unterstreichen, Durchstreichen, Farbe und Ausrichtung wählen |
-| Einfügen | Datum, Uhrzeit, Sonderzeichen und geschützte Leerzeichen einsetzen |
+| Einfügen | Tabellen, Bilder, Kopf- und Fußzeilen, Datum, Uhrzeit und Sonderzeichen einsetzen |
 | Layout | Druckvorschau öffnen, Absätze ausrichten, Einzüge und Abstände ändern |
 | Überprüfen | Suchen, Ersetzen und Wörter zählen |
 | Ansicht | Zwischen Seitenlayout und fortlaufendem Entwurf wechseln, Druckvorschau öffnen |
@@ -90,8 +95,29 @@ Unten links steht die Wortzahl. Tippe darauf, um die Zeichen mit und ohne Leerze
 Wenn du Text markiert hast, siehst du die Werte auch für die Auswahl. WordCraft verwendet dazu
 die Zählfunktionen der PC-Version.
 
-Die iPad-App bietet eine Auswahl der PC-Funktionen. Das Einfügen von Tabellen und Bildern
-und die vollständige Bearbeitung komplexer DOCX-Dateien fehlen noch.
+## Tabellen, Bilder und Seitenbeschriftungen in Version 0.8
+
+- **Einfügen → Tabelle** öffnet ein Raster mit bis zu zehn Zeilen und sechs Spalten.
+  Trage kurze Texte ein und wähle **Übernehmen**. Jede Tabelle bleibt als Ganzes auf einem Blatt.
+  Verkleinerst du das Raster, entfallen am Ende die überzähligen Zeilen oder Spalten.
+- **Einfügen → Bild** öffnet die Auswahl für Fotos oder Dateien. Lege Breite und Beschreibung fest.
+  Bilder werden für das iPad verkleinert und als JPEG gespeichert. Bewahre die Originale auf.
+- **Einfügen → Objekt bearbeiten** listet alle Tabellen und Bilder in der Reihenfolge im Dokument.
+  Wähle einen Eintrag, ändere ihn oder entferne ihn. Rückgängig funktioniert auch für diese Aktionen.
+- **Einfügen → Kopf- und Fußzeile** wiederholt kurze Texte auf allen Seiten. Bei eingeschalteten
+  Seitenzahlen steht die Nummer neben der Fußzeile. Prüfe lange Zeilen in der PDF-Vorschau.
+- **Start → Vorlagen** formatiert den Absatz als Titel, Überschrift oder Fließtext.
+  Der Textmarker unter **Start** hebt ausgewählte Wörter hervor.
+
+WordCraft legt die Objekte und Seiteneinstellungen in einer eigenen RTF-Erweiterung ab.
+Öffne diese Arbeitsdatei in WordCraft für iPad ab 0.8. Andere RTF-Programme können Platzhalter
+zeigen und beim Speichern Objekte entfernen. Teile eine PDF für die Druckansicht oder eine
+DOCX-Kopie zur Weiterbearbeitung. DOCX enthält echte Tabellenzellen und Bilder. Die Farben
+der Tabellen können sich ändern. Der Import unterstützt einfache rechteckige Tabellen und
+einzelne PNG- oder JPEG-Bilder in eigenen Absätzen. Verbundene Zellen, mehrere Abschnitte,
+komplexe Bilder und individuelle Seitenränder können sich ändern oder verloren gehen.
+Im iPad-Editor bearbeitest du die Zellen im Dialog. Die Wortzählung und Textsuche im Haupttext
+umfassen keine Zelltexte. Tabellen werden in der PDF als Bild ausgegeben.
 
 ## Ein Dokument bearbeiten
 
@@ -125,10 +151,10 @@ Mit **Suchen** findest du Textstellen im Dokument.
 4. Wähle **PDF sichern** und einen Ordner in der App „Dateien“. Mit dem Druckersymbol öffnest
    du den Druckdialog von iPadOS. Zum Drucken benötigst du einen erreichbaren AirPrint-Drucker.
 5. Über **Fertig** kommst du zurück zum Text. Die gewählten Einstellungen siehst du auch im
-   Seitenlayout. Sie ändern weder die RTF-Datei noch deine DOCX-Kopie.
+   Seitenlayout. Sie gelten auch für die nächste DOCX-Kopie.
 
 WordCraft verwendet die Schriften und den Textsatz des iPads. Prüfe deshalb Seitenumbrüche
-vor der Ausgabe. Bei eingebetteten Objekten oder über 1.000 Seiten stoppt die PDF-Erstellung.
+vor der Ausgabe. Bei fremden Anhängen oder über 1.000 Seiten stoppt die PDF-Erstellung.
 Teile lange Dokumente auf oder entferne eingebettete Objekte in einer Kopie.
 
 ## Eine DOCX-Datei bearbeiten

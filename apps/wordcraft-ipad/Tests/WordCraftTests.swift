@@ -300,3 +300,114 @@ final class WordCraftTests: XCTestCase {
         return nil
     }
 }
+
+extension WordCraftTests {
+    @MainActor
+    func testTableEditAndUndoAcrossUnicodeText() throws {
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.text = "Zug 🚆 nach Köln"
+        let selection = (view.text as NSString).range(of: "nach")
+        view.selectedRange = selection
+        let history = view.history
+        history.groupsByEvent = false
+        history.beginUndoGrouping()
+        try controls.put(.newTable, replacing: nil)
+        history.endUndoGrouping()
+        let target = try XCTUnwrap(controls.objects().first)
+        var revised = target.model
+        revised.cells?[1][0] = "Ankunft"
+        history.beginUndoGrouping()
+        try controls.put(revised, replacing: target)
+        history.endUndoGrouping()
+        XCTAssertEqual(controls.objects().first?.model.cells?[1][0], "Ankunft")
+        controls.undo()
+        XCTAssertEqual(controls.objects().first, target)
+        controls.undo()
+        XCTAssertEqual(view.text, "Zug 🚆 nach Köln")
+        XCTAssertEqual(view.selectedRange, selection)
+        controls.redo()
+        XCTAssertEqual(controls.objects().count, 1)
+    }
+
+    @MainActor
+    func testObjectsReopenInRTFAndDOCXAndPrint() async throws {
+        // Original test artwork drawn here, no photo library or external assets.
+        let art = UIGraphicsImageRenderer(size: CGSize(width: 440, height: 190)).image { context in
+            UIColor(red: 0.77, green: 0.91, blue: 1, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 440, height: 190))
+            UIColor.systemOrange.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 312, y: 26, width: 54, height: 54))
+            for (x, y, color) in [(0, 40, UIColor.systemTeal), (165, 75, UIColor.systemBlue)] {
+                color.setFill()
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: x - 76, y: 190))
+                path.addLine(to: CGPoint(x: x + 141, y: y))
+                path.addLine(to: CGPoint(x: x + 321, y: 190))
+                path.fill()
+            }
+        }
+        let picture = try DocumentObject.photo(XCTUnwrap(art.pngData()))
+        let table = DocumentObject(cells: [["Tag", "Ziel", "Abfahrt"], ["Freitag", "Köln", "09:30"], ["Samstag", "Bonn", "10:15"]])
+        let view = TestTextView()
+        let controls = EditingControls()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "Ein Wochenende am Rhein\n", attributes: [.font: UIFont.boldSystemFont(ofSize: 26)])
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        try controls.put(table, replacing: nil)
+        try controls.put(picture, replacing: nil)
+        var layout = PageLayout()
+        layout.header = "Reiseplan"
+        layout.footer = "Entwurf"
+        layout.marginMM = 25
+        let source = RichDocument(text: view.attributedText, layout: layout)
+        let rtf = try source.rtf()
+        let opened = try RichDocument(rtf: rtf)
+        XCTAssertEqual(opened.layout, layout)
+        let url = try temporaryCopy(DocumentExchange.export(opened).data)
+        let imported = try DocumentExchange.readCopy(from: url)
+        for copy in [opened, imported] {
+            view.attributedText = copy.text
+            let objects = controls.objects()
+            XCTAssertEqual(objects.count, 2)
+            XCTAssertEqual(objects.first?.model.cells, table.cells)
+            XCTAssertEqual(objects.last?.model.picture, picture.picture)
+            XCTAssertEqual(copy.layout.header, layout.header)
+            XCTAssertEqual(copy.layout.footer, layout.footer)
+            XCTAssertEqual(copy.layout.numbered, layout.numbered)
+        }
+        let pdf = try layout.render(opened)
+        let page = try XCTUnwrap(PDFDocument(data: pdf.data)?.page(at: 0))
+        XCTAssertTrue(page.string?.contains(layout.header) == true)
+        XCTAssertTrue(page.string?.contains(layout.footer) == true)
+        let output = XCTAttachment(data: pdf.data, uniformTypeIdentifier: "com.adobe.pdf")
+        output.name = "Reiseplan"
+        output.lifetime = .keepAlways
+        add(output)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        let editor = NavigationStack {
+            DocumentEditor(document: .constant(opened), fileURL: nil)
+                .navigationTitle("Wochenende").navigationBarTitleDisplayMode(.inline)
+        }
+        window.rootViewController = UIHostingController(rootView: editor)
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(10)
+        while descendant(PaperTextView.self, in: window) == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let paper = try XCTUnwrap(descendant(PaperTextView.self, in: window))
+        paper.layoutIfNeeded()
+        XCTAssertEqual(paper.accessibilityLabel, "Dokumenttext")
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Wochenende"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

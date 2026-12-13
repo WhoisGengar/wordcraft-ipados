@@ -41,6 +41,13 @@ struct DocumentEditor: View {
             .background(Color(white: 0.925))
             EditorStatus(text: document.text.string, controls: editing, statistics: $statistics)
         }
+            .onAppear { editing.layout = document.layout }
+            .onChange(of: editing.layout) { _, layout in
+                if document.layout != layout { document.layout = layout }
+            }
+            .onChange(of: document.layout) { _, layout in
+                if editing.layout != layout { editing.layout = layout }
+            }
             .toolbarBackground(Color(red: 0.10, green: 0.26, blue: 0.49), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
@@ -75,6 +82,7 @@ struct DocumentEditor: View {
                             }
                         }
                         .keyboardShortcut("e", modifiers: [.command, .shift])
+                        Text("Use DOCX or PDF to share tables and pictures.")
                         Text("Import into a blank document. Complex layouts and embedded objects may change.")
                     }
                     .disabled(converting)

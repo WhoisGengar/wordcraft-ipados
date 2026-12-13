@@ -1,6 +1,8 @@
 //! Both codecs speak craft-wordmodel. Keep documents in memory across the
 //! conversion so the Rust side never needs access to a file provider's URL.
 
+mod objects;
+
 #[swift_bridge::bridge]
 mod ffi {
     #[swift_bridge(swift_repr = "struct")]
@@ -34,11 +36,15 @@ fn docx_to_rtf(input: &[u8]) -> Result<Vec<u8>, String> {
         DocxError::Limit(_) => "This DOCX file exceeds the import limits.",
         _ => "This DOCX file could not be read.",
     })?;
-    Ok(craft_rtf::doc::export(&document).into_bytes())
+    objects::editable(document)
 }
 
 fn rtf_to_docx(input: &[u8]) -> Result<Vec<u8>, String> {
-    let document = craft_rtf::doc::import(input).map_err(|_| "The rich text could not be converted.")?;
+    let (body, extra) = objects::separate(input)?;
+    let mut document = craft_rtf::doc::import(&body).map_err(|_| "The rich text could not be converted.")?;
+    if let Some(extra) = extra {
+        extra.apply(&mut document)?;
+    }
     craft_docx::write(&document).map_err(|_| "The DOCX copy could not be created.".to_owned())
 }
 

@@ -9355,8 +9355,12 @@ dependencies = [
 name = "wordcraft-ipad"
 version = "0.20.0"
 dependencies = [
+ "base64 0.23.1",
  "craft-docx",
  "craft-rtf",
+ "craft-wordmodel",
+ "serde",
+ "serde_json",
  "swift-bridge",
  "swift-bridge-build",
  "wordcraft-doc",

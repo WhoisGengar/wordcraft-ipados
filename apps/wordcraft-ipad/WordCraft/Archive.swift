@@ -1,0 +1,76 @@
+import UIKit
+
+enum ArchiveError: Error { case object, size }
+
+// RTF 1.9.1 ignorable destination. Other readers show markers, so the editor
+// explicitly recommends DOCX for exchange and PDF for a faithful print copy.
+struct ObjectArchive: Codable {
+    static let marker = Data("{\\*\\wordcraftmeta ".utf8)
+    static let limit = 48 * 1024 * 1024
+    var layout: PageLayout
+    var items: [DocumentObject] = []
+
+    static func read(_ data: Data) throws -> RichDocument {
+        var body = data
+        var archive = ObjectArchive(layout: PageLayout())
+        if let tag = body.range(of: marker, options: .backwards) {
+            guard let end = body[tag.upperBound...].firstIndex(of: 125),
+                  end - tag.upperBound <= limit,
+                  let bytes = Data(base64Encoded: body.subdata(in: tag.upperBound..<end)),
+                  let stored = try? JSONDecoder().decode(Self.self, from: bytes),
+                  stored.items.count <= 128, [10, 15, 20, 25, 30].contains(stored.layout.marginMM) else {
+                throw ArchiveError.object
+            }
+            archive = stored
+            body.removeSubrange(tag.lowerBound...end)
+        }
+        let text = try NSMutableAttributedString(data: body, options: [.documentType: NSAttributedString.DocumentType.rtf],
+                                                documentAttributes: nil)
+        var location = 0
+        for item in archive.items {
+            let string = text.string as NSString
+            guard !item.token.isEmpty, item.token.utf8.count <= 96 else { throw ArchiveError.object }
+            let search = NSRange(location: location, length: text.length - location)
+            let found = string.range(of: item.token, options: .literal, range: search)
+            guard found.location != NSNotFound else { throw ArchiveError.object }
+            let attachment = try BlockAttachment(item)
+            text.replaceCharacters(in: found, with: NSAttributedString(attachment: attachment))
+            location = found.location + 1
+        }
+        return RichDocument(text: text, layout: archive.layout)
+    }
+
+    static func write(_ source: RichDocument) throws -> Data {
+        var archive = ObjectArchive(layout: source.layout)
+        let text = NSMutableAttributedString(attributedString: source.text)
+        var replacements: [(NSRange, String)] = []
+        var invalid = false
+        let range = NSRange(location: 0, length: text.length)
+        source.text.enumerateAttribute(.attachment, in: range) { value, run, stop in
+            guard let attachment = value as? NSTextAttachment else { return }
+            guard let model = (attachment as? BlockAttachment)?.model else {
+                invalid = true
+                stop.pointee = true
+                return
+            }
+            for index in run.location..<NSMaxRange(run) {
+                var item = model
+                item.token = "WC" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+                archive.items.append(item)
+                replacements.append((NSRange(location: index, length: 1), item.token))
+            }
+        }
+        guard !invalid else { throw ArchiveError.object }
+        guard archive.items.count <= 128 else { throw ArchiveError.size }
+        for (range, token) in replacements.reversed() {
+            text.replaceCharacters(in: range, with: NSAttributedString(string: token, attributes: [.font: UIFont.systemFont(ofSize: 13)]))
+        }
+        var body = try text.data(from: NSRange(location: 0, length: text.length),
+                                 documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        guard let last = body.lastIndex(of: 125) else { throw CocoaError(.fileWriteUnknown) }
+        let encoded = try JSONEncoder().encode(archive).base64EncodedData()
+        guard encoded.count <= limit else { throw ArchiveError.size }
+        body.replaceSubrange(last..., with: marker + encoded + Data("}}".utf8))
+        return body
+    }
+}

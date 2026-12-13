@@ -20,8 +20,8 @@ struct PDFCopy: FileDocument, Sendable {
     }
 }
 
-struct PageLayout: Equatable, Sendable {
-    enum Paper: String, CaseIterable, Sendable {
+struct PageLayout: Equatable, Sendable, Codable {
+    enum Paper: String, CaseIterable, Sendable, Codable {
         case a4 = "A4", a5 = "A5", letter = "US Letter"
 
         var points: CGSize {
@@ -37,6 +37,33 @@ struct PageLayout: Equatable, Sendable {
     var landscape = false
     var marginMM = 20
     var numbered = true
+    var header = ""
+    var footer = ""
+
+    func bands(page: Int) -> [(NSAttributedString, CGRect)] {
+        let y = margin / 2 - 7
+        let bottom = bounds.height - margin / 2 - 7
+        let available = bodySize.width - (numbered ? 36 : 0)
+        var result: [(NSAttributedString, CGRect)] = []
+        func add(_ text: String, _ rect: CGRect, _ alignment: NSTextAlignment) {
+            guard !text.isEmpty else { return }
+            let style = NSMutableParagraphStyle()
+            style.alignment = alignment
+            style.lineBreakMode = .byTruncatingTail
+            let string = NSAttributedString(string: text, attributes: [
+                .font: UIFont.systemFont(ofSize: 10), .foregroundColor: UIColor.darkGray, .paragraphStyle: style
+            ])
+            result.append((string, rect))
+        }
+        add(header, CGRect(x: margin, y: y, width: bodySize.width, height: 15), .left)
+        add(footer, CGRect(x: margin, y: bottom, width: available, height: 15), .left)
+        if numbered {
+            let width = footer.isEmpty ? bodySize.width : 34
+            add(String(page), CGRect(x: bounds.width - margin - width, y: bottom, width: width, height: 15),
+                footer.isEmpty ? .center : .right)
+        }
+        return result
+    }
 
     var bounds: CGRect {
         let size = paper.points
@@ -51,7 +78,7 @@ struct PageLayout: Equatable, Sendable {
         let range = NSRange(location: 0, length: text.length)
         var hasAttachment = false
         text.enumerateAttribute(.attachment, in: range) { value, _, stop in
-            if value != nil { hasAttachment = true; stop.pointee = true }
+            if value != nil && !(value is BlockAttachment) { hasAttachment = true; stop.pointee = true }
         }
         guard !hasAttachment else { throw RenderError.attachment }
         try Task.checkCancellation()
@@ -97,13 +124,8 @@ struct PageLayout: Equatable, Sendable {
                         manager.drawBackground(forGlyphRange: lines, at: origin)
                         manager.drawGlyphs(forGlyphRange: lines, at: origin)
                     }
-                    if numbered {
-                        let number = NSAttributedString(string: String(page), attributes: [
-                            .font: UIFont.systemFont(ofSize: 10), .foregroundColor: UIColor.darkGray
-                        ])
-                        let size = number.size()
-                        number.draw(at: CGPoint(x: bounds.midX - size.width / 2,
-                                                y: bounds.height - (margin + size.height) / 2))
+                    for (string, frame) in bands(page: page) {
+                        string.draw(in: frame)
                     }
                 }
             }

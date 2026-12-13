@@ -131,6 +131,15 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var home: some View {
+        group("Styles") {
+            Menu {
+                Button("Body text") { controls.style(size: 17, bold: false, color: .black, spacing: 6) }
+                Button("Title") { controls.style(size: 30, bold: true, color: .black, spacing: 16) }
+                Button("Heading 1") { controls.style(size: 24, bold: true, color: UIColor(red: 0.1, green: 0.26, blue: 0.49, alpha: 1), spacing: 10) }
+                Button("Heading 2") { controls.style(size: 19, bold: true, color: UIColor(red: 0.1, green: 0.32, blue: 0.58, alpha: 1), spacing: 8) }
+            } label: { Label("Styles", systemImage: "textformat.size").labelStyle(.iconOnly).frame(width: 50, height: 44) }
+        }
+        Divider().frame(height: 52)
         group("Font family") { fontMenus }
         Divider().frame(height: 52)
         group("Formatting") { formats }
@@ -177,6 +186,14 @@ struct EditorRibbon: View {
             Label("Font color", systemImage: "paintpalette").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
         .help("Font color")
+        Menu {
+            Button("Yellow") { controls.highlight(UIColor(red: 1, green: 0.91, blue: 0.44, alpha: 1)) }
+            Button("Mint") { controls.highlight(UIColor(red: 0.62, green: 0.93, blue: 0.78, alpha: 1)) }
+            Button("No highlight") { controls.highlight(.clear) }
+        } label: {
+            Label("Highlight", systemImage: "highlighter").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
+        .help("Highlight")
     }
 
     @ViewBuilder private var alignments: some View {
@@ -251,6 +268,8 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var insert: some View {
         HStack(spacing: 22) {
+            ObjectTools(controls: controls)
+            Divider().frame(height: 34)
             Button("Date", systemImage: "calendar") { insertDate(date: .long, time: .none) }
             Button("Time", systemImage: "clock") { insertDate(date: .none, time: .short) }
             Menu {

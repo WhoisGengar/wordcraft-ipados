@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 struct RichDocument: FileDocument, @unchecked Sendable {
     static var readableContentTypes: [UTType] { [.rtf] }
     let text: NSAttributedString
+    var layout: PageLayout
 
-    init(text: NSAttributedString = NSAttributedString(string: "")) {
+    init(text: NSAttributedString = NSAttributedString(string: ""), layout: PageLayout = PageLayout()) {
+        self.layout = layout
         self.text = NSAttributedString(attributedString: text)
     }
 
@@ -19,18 +21,10 @@ struct RichDocument: FileDocument, @unchecked Sendable {
     }
 
     init(rtf: Data) throws {
-        text = try NSAttributedString(
-            data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf],
-            documentAttributes: nil
-        )
+        self = try ObjectArchive.read(rtf)
     }
 
-    func rtf() throws -> Data {
-        try text.data(
-            from: NSRange(location: 0, length: text.length),
-            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
-        )
-    }
+    func rtf() throws -> Data { try ObjectArchive.write(self) }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: try rtf())
@@ -65,6 +59,10 @@ struct DOCXCopy: FileDocument {
 
 enum DocumentExchange {
     static func message(for error: Error) -> String? {
+        if let issue = error as? ArchiveError {
+            return issue == .size ? String(localized: "Too many objects or too much image data.")
+                : String(localized: "The embedded object could not be converted.")
+        }
         if let bridgeError = error as? RustString {
             return NSLocalizedString(bridgeError.toString(), value: String(localized: "The document could not be converted."),
                                      comment: "Document conversion error")

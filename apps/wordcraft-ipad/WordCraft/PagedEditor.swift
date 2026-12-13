@@ -140,16 +140,13 @@ final class PaperTextView: UITextView {
             sheet.shadowOpacity = 0.14
             sheet.shadowPath = UIBezierPath(rect: sheet.bounds).cgPath
             sheet.zPosition = -1
-            if paper.numbered {
-                let footer = CATextLayer()
-                footer.string = String(index + 1)
-                footer.fontSize = 10
-                footer.foregroundColor = UIColor.darkGray.cgColor
-                footer.alignmentMode = .center
-                footer.contentsScale = traitCollection.displayScale
-                footer.frame = CGRect(x: 0, y: paper.bounds.height - paper.margin / 2 - 6,
-                                      width: paper.bounds.width, height: 14)
-                sheet.addSublayer(footer)
+            for (string, frame) in paper.bands(page: index + 1) {
+                let band = CATextLayer()
+                band.string = string
+                band.contentsScale = traitCollection.displayScale
+                band.truncationMode = .end
+                band.frame = frame
+                sheet.addSublayer(band)
             }
             layer.addSublayer(sheet)
             sheets[index] = sheet

@@ -1,0 +1,318 @@
+//! WordCraft's private RTF destination stores the page settings and editable objects
+//! not supported by UIKit's RTF writer. Never put this data in the exported DOCX:
+//! rebuild actual WordprocessingML tables, pictures and running stories instead.
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use craft_wordmodel::{Block, Cell, Document, InlineObject, Paragraph, Part, PartKind, Table, para_block};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+const TAG: &[u8] = br"{\*\wordcraftmeta ";
+const INVALID: &str = "The embedded object could not be converted.";
+const LIMIT: usize = 48 * 1024 * 1024;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Layout {
+    paper: String,
+    landscape: bool,
+    #[serde(rename = "marginMM")]
+    margin_mm: i32,
+    numbered: bool,
+    header: String,
+    footer: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Item {
+    token: String,
+    cells: Option<Vec<Vec<String>>>,
+    head: bool,
+    picture: Option<String>,
+    percent: i32,
+    alt: String,
+    aspect: Option<f32>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Archive {
+    layout: Layout,
+    items: Vec<Item>,
+}
+
+pub(super) fn separate(input: &[u8]) -> Result<(Vec<u8>, Option<Archive>), String> {
+    let Some(offset) = input.windows(TAG.len()).rposition(|w| w == TAG) else {
+        return Ok((input.to_vec(), None));
+    };
+    let tail = &input[offset + TAG.len()..];
+    let end = tail.iter().position(|&x| x == b'}').ok_or(INVALID)?;
+    if end > LIMIT {
+        return Err(INVALID.into());
+    }
+    let bytes = STANDARD.decode(&tail[..end]).map_err(|_| INVALID)?;
+    let extra = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    Ok(([&input[..offset], &tail[end + 1..]].concat(), Some(extra)))
+}
+
+fn story(doc: &mut Document, kind: PartKind, text: &str, number: bool) -> Option<u32> {
+    if text.is_empty() && !number {
+        return None;
+    }
+    let mut para = Paragraph::with_text(text, Default::default());
+    if number {
+        if !text.is_empty() {
+            para.push_text("   ", &Default::default());
+        }
+        para.push_object(
+            InlineObject::Field { instr: "PAGE".into(), result: "1".into(), locked: false, dirty: true, code: false, form: String::new() },
+            &Default::default(),
+        );
+    }
+    let id = doc.parts.keys().next_back().copied().unwrap_or(0).checked_add(1)?;
+    doc.parts.insert(id, Part { kind, blocks: vec![para_block(para)], ..Default::default() });
+    Some(id)
+}
+
+impl Item {
+    fn block(&self, doc: &mut Document) -> Result<Arc<Block>, String> {
+        let s = &doc.last_section;
+        let width = s.page_w - 2. * s.margin_left;
+        if let Some(rows) = &self.cells {
+            let cols = rows.first().map_or(0, Vec::len);
+            if !(1..=10).contains(&rows.len()) || !(1..=6).contains(&cols) || rows.iter().any(|r| r.len() != cols) {
+                return Err(INVALID.into());
+            }
+            let mut table = Table::new(rows.len(), cols, width);
+            for (i, (row, values)) in table.rows.iter_mut().zip(rows).enumerate() {
+                row.props.header = i == 0 && self.head;
+                for (cell, text) in row.cells.iter_mut().zip(values) {
+                    cell.blocks = Cell::with_text(text).blocks;
+                }
+            }
+            return Ok(Arc::new(Block::Table(table)));
+        }
+        let bytes = STANDARD.decode(self.picture.as_deref().ok_or(INVALID)?).map_err(|_| INVALID)?;
+        let ext = if bytes.starts_with(b"\x89PNG") {
+            "png"
+        } else if bytes.starts_with(&[255, 216]) {
+            "jpg"
+        } else {
+            return Err(INVALID.into());
+        };
+        let w = width * self.percent.clamp(10, 100) as f32 / 100.;
+        let h = w * self.ratio().unwrap_or(1.);
+        let scale = ((s.page_h - s.margin_top * 2. - 30.) / h).min(1.);
+        let media = doc.add_media(bytes, ext);
+        let mut p = Paragraph::new();
+        p.push_object(
+            InlineObject::Image {
+                media,
+                w: w * scale,
+                h: h * scale,
+                alt: self.alt.clone(),
+                float: Default::default(),
+                crop: [0.; 4],
+                fx: Default::default(),
+                ole: None,
+            },
+            &Default::default(),
+        );
+        Ok(para_block(p))
+    }
+
+    fn ratio(&self) -> Option<f32> {
+        self.aspect.filter(|r| r.is_finite() && *r > 0. && *r < 1000.)
+    }
+}
+
+impl Archive {
+    pub(super) fn apply(self, doc: &mut Document) -> Result<(), String> {
+        let l = self.layout;
+        let (w, h) = match l.paper.as_str() {
+            "A5" => (419.53, 595.28),
+            "US Letter" => (612., 792.),
+            _ => (595.28, 841.89),
+        };
+        let header = story(doc, PartKind::Header, &l.header, false);
+        let footer = story(doc, PartKind::Footer, &l.footer, l.numbered);
+        let s = &mut doc.last_section;
+        (s.page_w, s.page_h) = if l.landscape { (h, w) } else { (w, h) };
+        let margin = l.margin_mm.clamp(10, 30) as f32 * 72. / 25.4;
+        s.margin_top = margin;
+        s.margin_bottom = margin;
+        s.margin_left = margin;
+        s.margin_right = margin;
+        s.header = margin / 2.;
+        s.footer = margin / 2.;
+        s.headers.default = header;
+        s.footers.default = footer;
+        if self.items.is_empty() {
+            return Ok(());
+        }
+        if self.items.len() > 128 {
+            return Err(INVALID.into());
+        }
+        let mut items = self.items.into_iter().peekable();
+        for block in std::mem::take(&mut doc.body) {
+            let Some(mut p) = block.as_para().cloned() else {
+                doc.body.push(block);
+                continue;
+            };
+            let mut keep_empty = true;
+            while let Some(item) = items.peek() {
+                if item.token.is_empty() {
+                    return Err(INVALID.into());
+                }
+                let Some(at) = p.text.find(&item.token) else { break };
+                let after = p.split_off(at + item.token.len()).map_err(|_| INVALID)?;
+                p.delete(at, p.text.len()).map_err(|_| INVALID)?;
+                if !p.text.is_empty() {
+                    doc.body.push(para_block(p));
+                }
+                let replacement = item.block(doc)?;
+                doc.body.push(replacement);
+                p = after;
+                keep_empty = false;
+                items.next();
+            }
+            if keep_empty || !p.text.is_empty() {
+                doc.body.push(para_block(p));
+            }
+        }
+        if items.next().is_some() {
+            return Err(INVALID.into());
+        }
+        Ok(())
+    }
+}
+
+fn running(doc: &Document, id: Option<u32>) -> (String, bool) {
+    let mut numbered = false;
+    let mut lines = Vec::new();
+    if let Some(part) = id.and_then(|id| doc.parts.get(&id)) {
+        for p in part.blocks.iter().filter_map(|b| b.as_para()) {
+            numbered |= p.objects.iter().any(
+                |o| matches!(o, InlineObject::Field{instr,..} if instr.split_whitespace().next().is_some_and(|s|s.eq_ignore_ascii_case("PAGE"))),
+            );
+            lines.push(p.text.replace('\u{fffc}', ""));
+        }
+    }
+    (lines.join(" ").trim().to_owned(), numbered)
+}
+
+pub(super) fn editable(mut doc: Document) -> Result<Vec<u8>, String> {
+    let s = &doc.last_section;
+    let (footer, numbered) = running(&doc, s.footers.default);
+    let short = s.page_w.min(s.page_h);
+    let paper = if short < 500. {
+        "A5"
+    } else if short > 605. {
+        "US Letter"
+    } else {
+        "A4"
+    };
+    let layout = Layout {
+        paper: paper.into(),
+        landscape: s.page_w > s.page_h,
+        margin_mm: ((s.margin_left * 25.4 / 360.).round() as i32).clamp(2, 6) * 5,
+        header: running(&doc, s.headers.default).0,
+        footer,
+        numbered,
+    };
+    let width = (s.page_w - s.margin_left - s.margin_right).max(1.);
+    let mut items = Vec::new();
+    let mut budget = 24 * 1024 * 1024usize;
+    for (index, block) in doc.body.iter_mut().enumerate() {
+        let mut item =
+            Item { token: format!("WCObject{index}End"), cells: None, head: false, picture: None, percent: 100, aspect: None, alt: String::new() };
+        match block.as_ref() {
+            Block::Table(t) => {
+                let cols = t.rows.first().map_or(0, |row| row.cells.len());
+                if !(1..=10).contains(&t.rows.len())
+                    || !(1..=6).contains(&cols)
+                    || t.rows.iter().any(|r| {
+                        r.cells.len() != cols
+                            || r.cells.iter().any(|c| c.span() != 1 || c.blocks.iter().any(|b| b.as_para().is_none_or(|p| !p.objects.is_empty())))
+                    })
+                {
+                    continue;
+                }
+                item.cells = Some(
+                    t.rows
+                        .iter()
+                        .map(|r| {
+                            r.cells
+                                .iter()
+                                .map(|c| c.blocks.iter().filter_map(|b| b.as_para()).map(|p| p.text.as_str()).collect::<Vec<_>>().join(" "))
+                                .collect()
+                        })
+                        .collect(),
+                );
+                item.head = t.rows.first().is_some_and(|r| r.props.header);
+            }
+            Block::Para(p) => {
+                let [InlineObject::Image { media, w, h, alt, .. }] = p.objects.as_slice() else { continue };
+                let Some(bytes) = doc.media.get(media) else { continue };
+                if p.text.trim() != "\u{fffc}" || !(bytes.starts_with(b"\x89PNG") || bytes.starts_with(&[255, 216])) {
+                    continue;
+                }
+                budget = budget.checked_sub(bytes.len()).ok_or(INVALID)?;
+                item.picture = Some(STANDARD.encode(bytes.as_slice()));
+                item.alt = alt.clone();
+                item.percent = ((*w / width * 100.).round() as i32).clamp(10, 100);
+                item.aspect = Some(*h / w.max(0.01));
+            }
+        }
+        if items.len() >= 128 {
+            return Err(INVALID.into());
+        }
+        *block = para_block(Paragraph::with_text(&item.token, Default::default()));
+        items.push(item);
+    }
+    let mut rtf = craft_rtf::doc::export(&doc).into_bytes();
+    let at = rtf.iter().rposition(|&c| c == b'}').ok_or(INVALID)?;
+    let json = serde_json::to_vec(&Archive { layout, items }).map_err(|_| INVALID)?;
+    let encoded = STANDARD.encode(json);
+    if encoded.len() > LIMIT {
+        return Err(INVALID.into());
+    }
+    rtf.truncate(at);
+    rtf.extend(TAG);
+    rtf.extend(encoded.as_bytes());
+    rtf.extend(b"}}");
+    Ok(rtf)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{docx_to_rtf, rtf_to_docx};
+
+    #[test]
+    fn cells_and_running_stories_are_real_docx_parts() {
+        let mut doc = Document::from_text("Vorher\nNachher");
+        let mut table = Table::new(2, 2, 400.);
+        table.rows[0].props.header = true;
+        table.rows[0].cells[0] = Cell::with_text("Ziel");
+        table.rows[1].cells[0] = Cell::with_text("Köln");
+        table.rows[1].cells[1] = Cell::with_text("🚆");
+        doc.body.insert(1, Arc::new(Block::Table(table)));
+        doc.last_section.headers.default = story(&mut doc, PartKind::Header, "Zugfahrt", false);
+        doc.last_section.footers.default = story(&mut doc, PartKind::Footer, "Entwurf", true);
+        let source = craft_docx::write(&doc).unwrap();
+        let data = docx_to_rtf(&source).unwrap();
+        let exported = rtf_to_docx(&data).unwrap();
+        let copy = craft_docx::read(&exported).unwrap();
+        let table = copy.body.iter().find_map(|b| b.as_table()).unwrap();
+        assert_eq!(table.rows[1].cells[1].blocks[0].as_para().unwrap().text, "🚆");
+        assert_eq!(table.rows[1].cells[0].blocks[0].as_para().unwrap().text, "Köln");
+        assert_eq!(running(&copy, copy.last_section.headers.default).0, "Zugfahrt");
+        assert_eq!(running(&copy, copy.last_section.footers.default), ("Entwurf".to_string(), true));
+        assert_eq!(copy.body.first().unwrap().as_para().unwrap().text, "Vorher");
+        assert_eq!(copy.body.last().unwrap().as_para().unwrap().text, "Nachher");
+    }
+
+    #[test]
+    fn damaged_extension_does_not_export_only_placeholders() {
+        assert!(rtf_to_docx(br"{\rtf1 WC1{\*\wordcraftmeta xx}}").is_err());
+    }
+}

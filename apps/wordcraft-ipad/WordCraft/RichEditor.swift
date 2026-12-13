@@ -131,12 +131,80 @@ final class EditingControls: ObservableObject {
         if !before.isEqual(to: formatted) { apply(formatted, at: range, selection: selection) }
     }
 
+    func highlight(_ color: UIColor) {
+        change(.backgroundColor) { _ in color }
+    }
+
+    func style(size: CGFloat, bold: Bool, color: UIColor, spacing: CGFloat) {
+        guard let view, view.isEditable, view.markedTextRange == nil else { return }
+        view.becomeFirstResponder()
+        let selection = view.selectedRange
+        let range = (view.textStorage.string as NSString).paragraphRange(for: selection)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.paragraphSpacing = spacing
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size),
+            .foregroundColor: color, .paragraphStyle: paragraph
+        ]
+        if range.length == 0 {
+            view.typingAttributes = attributes
+            refresh()
+            return
+        }
+        let value = NSMutableAttributedString(attributedString: view.textStorage.attributedSubstring(from: range))
+        value.addAttributes(attributes, range: NSRange(location: 0, length: value.length))
+        apply(value, at: range, selection: selection)
+    }
+
+    func objects() -> [ObjectTarget] {
+        guard let storage = view?.textStorage else { return [] }
+        var result: [ObjectTarget] = []
+        storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            if let attachment = value as? BlockAttachment {
+                for index in range.location..<NSMaxRange(range) {
+                    result.append(ObjectTarget(id: index, model: attachment.model))
+                }
+            }
+        }
+        return result
+    }
+
+    func put(_ object: DocumentObject?, replacing target: ObjectTarget?) throws {
+        guard let view, view.isEditable, view.markedTextRange == nil else { throw ArchiveError.object }
+        let storage = view.textStorage
+        var range = view.selectedRange
+        if let target {
+            guard objects().contains(target) else { throw ArchiveError.object }
+            range = NSRange(location: target.id, length: 1)
+        }
+        guard NSMaxRange(range) <= storage.length else { throw ArchiveError.object }
+        let result = NSMutableAttributedString(string: "")
+        if let object {
+            let existing = objects().filter { !NSLocationInRange($0.id, range) }
+            let bytes = existing.reduce(object.picture?.count ?? 0) { $0 + ($1.model.picture?.count ?? 0) }
+            guard existing.count < 128, bytes <= 24 * 1024 * 1024 else { throw ArchiveError.size }
+            let block = try BlockAttachment(object)
+            let separator = NSAttributedString(string: "\n", attributes: [.font: UIFont.systemFont(ofSize: 17)])
+            let string = storage.string as NSString
+            if target == nil && range.location > 0 && string.character(at: range.location - 1) != 10 {
+                result.append(separator)
+            }
+            result.append(NSAttributedString(attachment: block))
+            if target == nil && (NSMaxRange(range) == storage.length || string.character(at: NSMaxRange(range)) != 10) {
+                result.append(separator)
+            }
+        }
+        apply(result, at: range, selection: NSRange(location: range.location + result.length, length: 0))
+        view.typingAttributes = [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: UIColor.black]
+    }
+
     private func apply(_ value: NSAttributedString, at range: NSRange, selection: NSRange) {
         guard let view, NSMaxRange(range) <= view.textStorage.length else { return }
         let previous = view.textStorage.attributedSubstring(from: range)
-        guard previous.string == value.string else { return }
+        let oldSelection = view.selectedRange
+        let replacement = NSRange(location: range.location, length: value.length)
         view.undoManager?.registerUndo(withTarget: self) { controls in
-            controls.apply(previous, at: range, selection: selection)
+            controls.apply(previous, at: replacement, selection: oldSelection)
         }
         view.textStorage.replaceCharacters(in: range, with: value)
         view.selectedRange = selection
@@ -203,7 +271,7 @@ struct RichEditor: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             (textView as? PaperTextView)?.invalidatePages(followCaret: true)
-            document.wrappedValue = RichDocument(text: textView.attributedText)
+            document.wrappedValue = RichDocument(text: textView.attributedText, layout: controls.layout)
             controls.refresh()
         }
 
