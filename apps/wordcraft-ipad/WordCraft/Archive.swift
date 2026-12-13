@@ -12,7 +12,7 @@ struct ObjectArchive: Codable {
     var notes: [ReviewNote]?
     var pageToken: String?
 
-    static func read(_ data: Data) throws -> RichDocument {
+    static func read(_ data: Data, exchange: Bool = false) throws -> RichDocument {
         var body = data
         var archive = ObjectArchive(layout: PageLayout())
         if let tag = body.range(of: marker, options: .backwards) {
@@ -28,6 +28,12 @@ struct ObjectArchive: Codable {
         }
         let text = try NSMutableAttributedString(data: body, options: [.documentType: NSAttributedString.DocumentType.rtf],
                                                 documentAttributes: nil)
+        // The DOCX bridge terminates each paragraph with \par. UIKit treats
+        // the final terminator as a new empty paragraph. Drop that one mark
+        // only on this bridge, keeping user-entered breaks and native RTF.
+        if exchange, body.suffix(6) == Data("\\par\n}".utf8), text.string.hasSuffix("\n") {
+            text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1))
+        }
         var location = 0
         for item in archive.items {
             let string = text.string as NSString
@@ -113,7 +119,10 @@ struct ObjectArchive: Codable {
         guard let last = body.lastIndex(of: 125) else { throw CocoaError(.fileWriteUnknown) }
         let encoded = try JSONEncoder().encode(archive).base64EncodedData()
         guard encoded.count <= limit else { throw ArchiveError.size }
-        body.replaceSubrange(last..., with: marker + encoded + Data("}}".utf8))
+        // An intentional trailing line feed means the final paragraph is
+        // empty. Give that paragraph its own terminator in the DOCX bridge.
+        let end = exchange && text.string.hasSuffix("\n") ? Data("\\par\n".utf8) : Data()
+        body.replaceSubrange(last..., with: end + marker + encoded + Data("}}".utf8))
         return body
     }
 }

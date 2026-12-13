@@ -96,7 +96,7 @@ enum DocumentExchange {
         }
         if let coordinationError { throw coordinationError }
         guard let result else { throw CocoaError(.fileReadUnknown) }
-        return try RichDocument(rtf: convert(result.get(), using: docx_to_rtf))
+        return try ObjectArchive.read(convert(result.get(), using: docx_to_rtf), exchange: true)
     }
 
     static func export(_ document: RichDocument) throws -> DOCXCopy {

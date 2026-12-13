@@ -1246,6 +1246,18 @@ extension WordCraftTests {
     }
 
     @MainActor
+    func testDOCXRemovesOnlyTheSyntheticParagraphTerminator() throws {
+        for original in ["Ende", "Ende\n\n", "A\n\nB" + PageBreak.separator + "\n"] {
+            var copy = RichDocument(text: NSAttributedString(string: original))
+            for _ in 0..<2 {
+                let bytes = try DocumentExchange.export(copy).data
+                copy = try DocumentExchange.readCopy(from: temporaryCopy(bytes))
+                XCTAssertEqual(copy.text.string, original)
+            }
+        }
+    }
+
+    @MainActor
     func testBlankDocumentCanStartWithABlankPageAndDeleteIt() throws {
         let view = PaperTextView.make()
         let controls = EditingControls()
