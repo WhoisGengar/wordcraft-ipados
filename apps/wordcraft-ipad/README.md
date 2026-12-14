@@ -4,6 +4,31 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 6.0 – Farben auf dem iPad
+
+Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf
+dem Windows-Laptop. Wähle auf dem iPad in AltStore Classic unter **My Apps → +**
+die Datei **WordCraft.ipa** mit dem bisherigen Apple Account. Öffne eine Testdatei
+und wähle **Datei → Testliste 6.0**. Die älteren Listen bleiben separat gespeichert.
+
+- **Start → Schriftfarbe** und **Textmarker** zeigen je 64 Farben in acht Reihen.
+  Tippe auf die gewünschte Farbe. Farngrün liegt in Reihe 6, Spalte 5.
+  Mit „Automatisch“ erhältst du wieder schwarze Schrift. Vorhandene Dokumente
+  behalten auch Farben, die im neuen Raster fehlen.
+- **Einfügen → Tabelle** oder **Tabelle bearbeiten → Tabellenvorlagen** bietet
+  acht Vorlagen. Für eine einfarbige Tabelle wähle „Tabellenfläche“ und deaktiviere
+  bei Bedarf die Hervorhebung der ersten Zeile. Stelle danach Wechselzeilen,
+  Kopfzeile und Rahmenfarbe nach Wunsch ein.
+- Wähle **… → Zellfarbe**, eine Zeilennummer oder einen Spaltenbuchstaben.
+  „Automatisch“ setzt die markierte Fläche auf die Vorlage zurück.
+  Individuelle Farben gehen der Vorlage vor. Die direkte Wahl der Kopfzeilenfarbe
+  färbt die gesamte erste Zeile neu. Mit „Übernehmen“ speicherst du die Änderungen.
+- **RTF** erhält die Vorlage und individuelle Farben getrennt. **DOCX** speichert
+  die Farben als einzelne Zellfüllungen. Setze diese nach dem Import bei Bedarf
+  zurück, bevor du eine andere Vorlage anwendest.
+- Der Seitenring füllt sich nun farngrün. Der Weg bis zur neuen Seite bleibt
+  bei 256,5 Punkten. Vor 100 % kannst du die Geste abbrechen.
+
 ## WordCraft 5.0 auf dem iPad
 
 Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf dem

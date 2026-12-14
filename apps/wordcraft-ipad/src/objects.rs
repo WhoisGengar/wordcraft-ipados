@@ -4,7 +4,7 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use craft_wordmodel::{Block, Cell, Document, InlineObject, Paragraph, Part, PartKind, Table, para_block};
 use craft_wordmodel::{
-    Rgb,
+    CharProps, Rgb, TextColor,
     props::{Border, BorderStyle, Borders},
 };
 use serde::{Deserialize, Serialize};
@@ -96,6 +96,16 @@ fn story(doc: &mut Document, kind: PartKind, text: &str, number: bool, total: bo
     Some(id)
 }
 
+// The iPad preview uses the same relative luminance threshold on sRGB cells.
+fn cell_ink(Rgb(r, g, b): Rgb) -> TextColor {
+    fn linear(channel: u8) -> f64 {
+        let c = f64::from(channel) / 255.;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    }
+    let light = linear(r) * 0.2126 + linear(g) * 0.7152 + linear(b) * 0.0722;
+    TextColor::Rgb(if light > 0.179 { Rgb(0, 0, 0) } else { Rgb(255, 255, 255) })
+}
+
 impl Item {
     fn block(&self, doc: &mut Document) -> Result<Arc<Block>, String> {
         let s = &doc.last_section;
@@ -138,7 +148,7 @@ impl Item {
                 let mut c = 0;
                 while c < cols {
                     let key = format!("{i}:{c}");
-                    let mut cell = Cell::with_text(&values[c]);
+                    let mut cell = Cell::empty();
                     let merged = self.joins.as_ref().is_some_and(|j| j.contains(&key));
                     if merged && (c + 1 >= cols || !values[c + 1].is_empty()) {
                         return Err(INVALID.into());
@@ -147,6 +157,8 @@ impl Item {
                     cell.props.span = span as u32;
                     cell.props.width = Some(table.grid[c..c + span].iter().sum());
                     cell.props.shading = self.fills.as_ref().and_then(|f| f.get(&key)).and_then(|hex| Rgb::parse(hex));
+                    let props = CharProps { color: cell.props.shading.map(cell_ink), bold: row.props.header.then_some(true), ..Default::default() };
+                    cell.blocks = vec![para_block(Paragraph::with_text(&values[c], props))];
                     row.cells.push(cell);
                     c += span;
                 }
@@ -528,6 +540,27 @@ mod tests {
         assert_eq!(table.edges, Some(34));
         assert_eq!(table.dash, Some(1));
         assert_eq!(table.stroke.as_deref(), Some("0548A3"));
+    }
+
+    #[test]
+    fn dark_and_light_cells_retain_contrasting_text_in_docx() {
+        let item = Item {
+            cells: Some(vec![vec!["Grün".into(), "Gelb".into()]]),
+            head: true,
+            fills: Some(BTreeMap::from([("0:0".into(), "4F7942".into()), ("0:1".into(), "FFF5CC".into())])),
+            ..Item::default()
+        };
+        let mut doc = Document::from_text("");
+        doc.body = vec![item.block(&mut doc).unwrap()];
+        let bytes = craft_docx::write(&doc).unwrap();
+        let copy = craft_docx::read(&bytes).unwrap();
+        let cells = &copy.body[0].as_table().unwrap().rows[0].cells;
+        for (c, bg, fg) in [(0, Rgb(79, 121, 66), Rgb(255, 255, 255)), (1, Rgb(255, 245, 204), Rgb(0, 0, 0))] {
+            assert_eq!(cells[c].props.shading, Some(bg));
+            let ink = cells[c].blocks[0].as_para().unwrap().props_of_char(0);
+            assert_eq!(ink.color, Some(TextColor::Rgb(fg)));
+            assert_eq!(ink.bold, Some(true));
+        }
     }
 
     #[test]

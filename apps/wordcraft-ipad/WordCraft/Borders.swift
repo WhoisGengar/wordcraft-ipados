@@ -154,8 +154,7 @@ struct FrameChoices: View {
                 Text("Dotted").tag(2)
                 Text("Double line").tag(3)
             }
-            ColorPicker("Border color", selection: Binding(get: { Color(uiColor: Ink.ui(style.ink)) },
-                set: { style.ink = Ink.hex(UIColor($0)) }), supportsOpacity: false)
+            SwatchButton(title: "Border color", code: style.ink) { style.ink = $0 }
             Stepper(value: $style.weight, in: 1...8) {
                 Text("Line width")
                 Text(verbatim: String(format: "%.1f pt", locale: Locale(identifier: "de_DE"), Double(style.weight)/2))

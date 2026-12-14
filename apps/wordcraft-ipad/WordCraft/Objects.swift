@@ -21,6 +21,9 @@ struct DocumentObject: Codable, Equatable {
     var widths: [Int]?
     var heights: [Int]?
     var fills: [String: String]?
+    var headerInk: String?
+    var bodyInk: String?
+    var stripeInk: String?
     var joins: [String]?
     var stroke: String?
     var thickness: Int?
@@ -126,16 +129,11 @@ struct DocumentObject: Codable, Equatable {
         let fontSize: CGFloat = columns > 4 ? 11 : 13
         let rows = cells.enumerated().map { row, values in
             values.enumerated().map { c, value -> NSAttributedString in
-                let fill = fills?["\(row):\(c)"].flatMap(Ink.parse)
-                let light = fill.map { code -> Bool in
-                    var white: CGFloat = 0
-                    Ink.ui(code).getWhite(&white, alpha: nil)
-                    return white > 0.53
-                } ?? !(head && row == 0)
+                let fill = tableColor(row, c)
                 let style = NSMutableParagraphStyle()
                 style.lineBreakMode = .byCharWrapping
                 return NSAttributedString(string: value, attributes: [
-                    .foregroundColor: light ? UIColor.black : UIColor.white,
+                    .foregroundColor: Ink.foreground(on: fill),
                     .font: head && row == 0 ? UIFont.boldSystemFont(ofSize: fontSize) : UIFont.systemFont(ofSize: fontSize),
                     .paragraphStyle: style
                 ])
@@ -153,20 +151,13 @@ struct DocumentObject: Codable, Equatable {
         return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
             var y: CGFloat = 0
             for (r, row) in rows.enumerated() {
-                let blue = UIColor(red: 0.09, green: 0.27, blue: 0.51, alpha: 1)
-                let stripe = UIColor(red: 0.94, green: 0.96, blue: 0.99, alpha: 1)
-                (head && r == 0 ? blue : (r.isMultiple(of: 2) ? stripe : UIColor.white)).setFill()
-                context.fill(CGRect(x: 0, y: y, width: width, height: heights[r]))
-                Ink.ui(stroke ?? "A6BAD1").setStroke()
                 var x: CGFloat = 0
                 for (column, value) in row.enumerated() {
                     defer { x += widths[column] }
                     if merged(r, column - 1) { continue }
                     let rect = CGRect(x: x, y: y, width: span(r, column), height: heights[r])
-                    if let fill = fills?["\(r):\(column)"].flatMap(Ink.parse) {
-                        Ink.ui(fill).setFill()
-                        context.fill(rect)
-                    }
+                    Ink.ui(tableColor(r, column)).setFill()
+                    context.fill(rect)
                     let line = CGFloat(max(0, min(6, thickness ?? 1))) / 2
                     if line > 0 {
                         let flags = frameStyle.cell(row: r, column: column, lastRow: r == rows.count - 1,

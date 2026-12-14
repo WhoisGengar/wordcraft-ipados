@@ -1099,7 +1099,7 @@ extension WordCraftTests {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
         let attachment = XCTAttachment(image: image)
-        attachment.name = version == .writer ? "Testliste" : "Liste" + version.rawValue
+        attachment.name = version == .colors ? "Testliste" : "Liste" + version.rawValue
         attachment.lifetime = .keepAlways
         add(attachment)
     }
@@ -1735,5 +1735,92 @@ extension WordCraftTests {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
+    }
+}
+
+extension WordCraftTests {
+    @MainActor
+    func testPaletteAndTableContrast() throws {
+        XCTAssertEqual(Ink.palette.count, 64)
+        XCTAssertEqual(Set(Ink.palette).count, 64)
+        XCTAssertTrue(Ink.palette.contains(Ink.fern))
+        for color in Ink.palette {
+            XCTAssertEqual(Ink.hex(Ink.ui(color)), color)
+            let background = Ink.luminance(color)
+            let text = Ink.luminance(Ink.hex(Ink.foreground(on: color)))
+            XCTAssertGreaterThanOrEqual((max(background, text) + 0.05) / (min(background, text) + 0.05), 4.5)
+        }
+        let ring = SheetIndicator()
+        ring.display(0.65)
+        let arc = try XCTUnwrap(ring.layer.sublayers?.compactMap { $0 as? CAShapeLayer }.last)
+        XCTAssertEqual(Ink.hex(UIColor(cgColor: try XCTUnwrap(arc.strokeColor))), Ink.fern)
+        ring.display(1)
+        XCTAssertEqual(Ink.hex(UIColor(cgColor: try XCTUnwrap(arc.strokeColor))), Ink.fern)
+    }
+
+    @MainActor
+    func testCellExceptionsAndMergedColumns() throws {
+        var table = DocumentObject.newTable
+        table.paint(.cell(1,1), color: "04A58D")
+        table.applyTheme(TableTheme.styles[0])
+        XCTAssertEqual(table.tableColor(1,1), "04A58D")
+        XCTAssertTrue(table.editTable(.merge(2,0)))
+        table.paint(.column(1), color: "FFC000")
+        XCTAssertEqual(table.tableColor(2,0), "FFC000")
+        XCTAssertTrue(table.editTable(.split(2,0)))
+        XCTAssertEqual(table.tableColor(2,1), "FFC000")
+        table.paint(.row(2), color: nil)
+        XCTAssertEqual(table.tableColor(2,1), table.stripeColor)
+        XCTAssertTrue(table.editTable(.insertColumn(0)))
+        XCTAssertEqual(table.tableColor(1,2), "FFC000")
+        XCTAssertEqual(table.tableColor(0,0), Ink.fern)
+    }
+
+    @MainActor
+    func testColoredTableWorkingFileAndExchange() async throws {
+        var table = DocumentObject(cells: [["Tag","Ziel","Abfahrt"],["Fr","Köln","08:10"],["Sa","Bonn","09:15"]])
+        table.applyTheme(TableTheme.styles[0])
+        table.paint(.cell(1,1), color: "FFF5CC")
+        let controls = EditingControls()
+        let view = TestTextView()
+        controls.view = view
+        view.text = "Reiseplan\n"
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        try controls.put(table, replacing: nil)
+        let saved = try RichDocument(rtf: RichDocument(text: view.attributedText).rtf())
+        view.attributedText = saved.text
+        let restored = try XCTUnwrap(controls.objects().first?.model)
+        XCTAssertEqual(restored.headerInk, table.headerInk)
+        XCTAssertEqual(restored.fills, table.fills)
+        let docx = try DocumentExchange.export(saved)
+        let reopened = try DocumentExchange.readCopy(from: temporaryCopy(docx.data))
+        view.attributedText = reopened.text
+        let imported = try XCTUnwrap(controls.objects().first?.model)
+        XCTAssertEqual(imported.stroke, table.stroke)
+        for r in 0..<3 {
+            for c in 0..<3 {
+                XCTAssertEqual(imported.tableColor(r,c), table.tableColor(r,c))
+            }
+        }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: ObjectEditor(controls: controls, target: nil, model: restored))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(700))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Tabellenfarben"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testColorChecklist() async throws {
+        try await checkListScreen(version: .colors, expected: "Testliste 6.0")
+        XCTAssertTrue(TestProgress().report(version: .colors).contains("WordCraft 6.0"))
     }
 }

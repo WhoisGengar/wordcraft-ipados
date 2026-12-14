@@ -333,7 +333,7 @@ struct ListLibrary: View {
                 Section {
                     Toggle("Custom marker appearance", isOn: $tint)
                     if tint {
-                        ColorPicker("Marker color", selection: $symbolColor, supportsOpacity: false)
+                        SwatchButton(title: "Marker color", code: Ink.hex(UIColor(symbolColor))) { symbolColor = Color(uiColor: Ink.ui($0)) }
                         Stepper(value: $size, in: 8...72) { Text("Marker size"); Text(verbatim: "\(size) pt") }
                     }
                 }

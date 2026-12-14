@@ -80,6 +80,7 @@ struct ObjectArchive: Codable {
             }
             for index in run.location..<NSMaxRange(run) {
                 var item = model
+                if exchange { item.flattenTableColors() }
                 if exchange, model.picture != nil,
                    (model.rotation ?? 0) != 0 || (model.cropX ?? 0) != 0 || (model.cropY ?? 0) != 0 {
                     guard let photo = model.renderedPhoto(limit: 1800),

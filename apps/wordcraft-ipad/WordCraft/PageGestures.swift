@@ -50,7 +50,7 @@ final class SheetIndicator: UIView {
         isUserInteractionEnabled = false
         isHidden = true
         layer.zPosition = 50
-        backgroundColor = UIColor(red: 0.06, green: 0.19, blue: 0.36, alpha: 0.98)
+        backgroundColor = Ink.ui("102013")
         layer.cornerRadius = 33
         layer.shadowOpacity = 0.14
         layer.shadowRadius = 8
@@ -64,7 +64,7 @@ final class SheetIndicator: UIView {
             ring.lineCap = .round
             layer.addSublayer(ring)
         }
-        track.strokeColor = UIColor.white.withAlphaComponent(0.23).cgColor
+        track.strokeColor = Ink.ui("E2EFDA").cgColor
         percent.frame = CGRect(x: 9, y: 12, width: 52, height: 42)
         percent.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         percent.textAlignment = .center
@@ -88,7 +88,7 @@ final class SheetIndicator: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         arc.strokeEnd = min(1, value)
-        arc.strokeColor = (complete ? UIColor.systemMint : UIColor.systemCyan).cgColor
+        arc.strokeColor = Ink.ui(Ink.fern).cgColor
         CATransaction.commit()
         title.text = complete ? String(localized: "Page added") : String(localized: "Pull for a new page")
         percent.text = "\(Int(min(1, value) * 100))%"
