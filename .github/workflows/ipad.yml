@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 30
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -25,20 +25,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Simulator für iPadOS 27 auswählen
+      - name: Simulator für iPadOS ab 26 auswählen
         run: |
-          if [[ -d /Applications/Xcode_27.2.app ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
-            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          fi
           xcodebuild -version
-          rustup target add aarch64-apple-ios-sim
+          rustup target add x86_64-apple-ios
+          sed -i '' 's/aarch64-apple-ios-sim/x86_64-apple-ios/g' apps/wordcraft-ipad/build-rust.sh
           xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
           python3 - "$RUNNER_TEMP/devices.json" <<'PY'
           import json, os, sys
           with open(sys.argv[1]) as f:
               devices = json.load(f)["devices"]
-          ipads = [(runtime, d) for runtime, entries in devices.items() if ".iOS-27-" in runtime
+          ipads = [(runtime, d) for runtime, entries in devices.items() if ".iOS-26-" in runtime
                    for d in entries if d["name"].startswith("iPad")]
           runtime, device = max(ipads, key=lambda pair: ("Air 11" in pair[1]["name"], pair[0]))
           print(runtime, device["name"])
@@ -48,8 +45,8 @@ jobs:
 
       - name: Editor und DOCX-Austausch auf Deutsch testen
         run: |
-          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
-            -scheme WordCraft -configuration Debug \
+          xcodebuild IPHONEOS_DEPLOYMENT_TARGET=26.0 -project apps/wordcraft-ipad/WordCraft.xcodeproj \
+            -scheme WordCraft -configuration Debug ARCHS=x86_64 \
             -destination "platform=iOS Simulator,id=$IPAD_ID" \
             -derivedDataPath "$RUNNER_TEMP/Simulator" \
             -resultBundlePath "$RUNNER_TEMP/WordCraft.xcresult" \
@@ -73,7 +70,7 @@ jobs:
           retention-days: 14
 
   ipad:
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,9 +83,9 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           rustup target add aarch64-apple-ios
 
-      - name: App für iPadOS 27 kompilieren
+      - name: App für iPadOS ab 26 kompilieren
         run: |
-          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
+          xcodebuild IPHONEOS_DEPLOYMENT_TARGET=26.0 -project apps/wordcraft-ipad/WordCraft.xcodeproj \
             -scheme WordCraft -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
