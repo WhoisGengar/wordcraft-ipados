@@ -4,6 +4,22 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 7.0 – DOCX direkt öffnen
+
+Tippe in der Dokumentübersicht auf eine DOCX-Datei. Auch über **Dateien → Öffnen mit → WordCraft**
+kannst du sie ansehen. Die Vorschau verwendet die iPad-Systemvorschau und ist schreibgeschützt.
+Sie arbeitet mit einer temporären Kopie der unveränderten DOCX-Daten. Die Darstellung hängt von
+iPadOS ab. Passwortgeschützte Dateien kannst du nicht in Arbeitskopien umwandeln.
+
+1. Wähle **Bearbeitbare Kopie erstellen → RTF-Kopie sichern…** und einen Speicherort.
+2. Schließe die Vorschau und öffne die gesicherte RTF-Kopie in WordCraft.
+3. Vergleiche Bilder, Tabellen und Seitenumbrüche. Komplexe Objekte wie Diagramme oder
+   Textfelder können in der Arbeitskopie fehlen. Bewahre das Original auf.
+4. Zum Weitergeben wähle **DOCX → DOCX-Kopie exportieren…** und einen neuen Namen.
+
+Über das Listensymbol in der Vorschau oder **Datei → Testliste 7.0** im Editor kannst du
+zehn Prüfungen abhaken. Der bisherige Import in ein leeres RTF-Dokument bleibt verfügbar.
+
 ## WordCraft 6.0 – Farben auf dem iPad
 
 Sichere deine Dateien, lasse die bisherige App installiert und starte AltServer auf

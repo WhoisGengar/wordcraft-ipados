@@ -36,8 +36,10 @@ extension UTType {
         ?? UTType(importedAs: "org.openxmlformats.wordprocessingml.document", conformingTo: .data)
 }
 
-// Only the exporter receives a DOCX. DocumentGroup autosaves the RTF separately.
-struct DOCXCopy: FileDocument {
+// The viewer and exporter deal only in unmodified DOCX bytes. Never bind
+// the RTF editor to a DOCX URL, even while saving a converted working copy.
+struct DOCXCopy: FileDocument, Sendable {
+    let id = UUID()
     static var readableContentTypes: [UTType] { [.wordCraftDOCX] }
     let data: Data
 
@@ -96,7 +98,11 @@ enum DocumentExchange {
         }
         if let coordinationError { throw coordinationError }
         guard let result else { throw CocoaError(.fileReadUnknown) }
-        return try ObjectArchive.read(convert(result.get(), using: docx_to_rtf), exchange: true)
+        return try editableCopy(of: DOCXCopy(data: result.get()))
+    }
+
+    static func editableCopy(of source: DOCXCopy) throws -> RichDocument {
+        try ObjectArchive.read(convert(source.data, using: docx_to_rtf), exchange: true)
     }
 
     static func export(_ document: RichDocument) throws -> DOCXCopy {

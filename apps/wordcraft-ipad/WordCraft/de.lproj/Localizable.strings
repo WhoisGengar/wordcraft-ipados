@@ -760,3 +760,37 @@
 "Ink step 10" = "Ziehe im Seitenlayout am Ende des Dokuments weiter nach oben. Der Ring soll sich farngrün füllen. Lass vor 100 % los. Es soll keine Seite entstehen.";
 "Ink title 11" = "Neue Seite";
 "Ink step 11" = "Ziehe erneut bis 100 %. Der Zugweg soll sich wie in 5.0 anfühlen. Es darf genau eine Seite hinzukommen.";
+
+/* DOCX preview and working copies */
+"Create editable copy" = "Bearbeitbare Kopie erstellen";
+"DOCX · Read only" = "DOCX · Schreibgeschützt";
+"Save an editable RTF copy?" = "Bearbeitbare RTF-Kopie sichern?";
+"Save RTF copy…" = "RTF-Kopie sichern…";
+"The original stays unchanged. Check diagrams, images and page breaks in the copy." = "Das Original bleibt unverändert. Diagramme, Bilder oder Formatierungen können in der Kopie fehlen. Prüfe auch die Seitenumbrüche.";
+"Try creating an editable copy." = "Versuche, eine bearbeitbare Kopie zu erstellen.";
+"Opening preview…" = "Vorschau wird geöffnet…";
+"RTF copy saved" = "RTF-Kopie gesichert";
+"Close the preview and open the saved copy in WordCraft to edit it." = "Schließe die Vorschau und öffne die gespeicherte Kopie in WordCraft, um sie zu bearbeiten.";
+"Test checklist 7.0" = "Testliste 7.0";
+"Open group 1" = "DOCX direkt öffnen";
+"Open title 1" = "Dateiauswahl";
+"Open step 1" = "Öffne in WordCraft den Ordner mit deiner DOCX-Datei. Prüfe, ob du sie direkt antippen kannst.";
+"Open title 2" = "Vorschau";
+"Open step 2" = "Öffne ein mehrseitiges Arbeitsblatt. Prüfe, ob du Text, Abbildungen und Tabellen sehen und bis ans Ende scrollen kannst.";
+"Open title 3" = "Über „Dateien“ öffnen";
+"Open step 3" = "Halte die DOCX-Datei in „Dateien“ gedrückt und wähle unter „Öffnen mit“ WordCraft. Prüfe, ob die Vorschau erscheint.";
+"Open title 4" = "Abbrechen";
+"Open step 4" = "Tippe auf „Bearbeitbare Kopie erstellen“ und brich den Vorgang ab. Prüfe, ob du im Original weiterlesen kannst.";
+"Open group 2" = "Mit einer Kopie arbeiten";
+"Open title 5" = "RTF-Kopie sichern";
+"Open step 5" = "Wähle „Bearbeitbare Kopie erstellen → RTF-Kopie sichern…“. Speichere sie unter einem neuen Namen im selben Ordner.";
+"Open title 6" = "Inhalt vergleichen";
+"Open step 6" = "Schließe die Vorschau und öffne die RTF-Kopie in WordCraft. Vergleiche Bilder, Diagramme, Tabellen und Seitenumbrüche mit dem Original.";
+"Open title 7" = "Bearbeiten und erneut öffnen";
+"Open step 7" = "Ergänze in der Kopie einen Satz. Schließe sie und öffne sie erneut. Ist der neue Satz noch da?";
+"Open title 8" = "Original kontrollieren";
+"Open step 8" = "Öffne die ursprüngliche DOCX-Datei erneut. Dein neuer Satz darf darin nicht stehen.";
+"Open title 9" = "DOCX exportieren";
+"Open step 9" = "Öffne die Arbeitskopie und wähle „DOCX → DOCX-Kopie exportieren…“. Vergib einen neuen Namen und öffne den Export direkt in WordCraft.";
+"Open title 10" = "Bisherige Dateien";
+"Open step 10" = "Öffne ein älteres RTF-Dokument. Prüfe, ob deine Texte und Tabellen weiterhin wie gewohnt aussehen.";

@@ -8,6 +8,12 @@ struct WordCraftApp: App {
             DocumentEditor(document: file.$document, fileURL: file.fileURL)
         }
         .environment(\.locale, Locale(identifier: "de"))
+
+        DocumentGroup(viewing: DOCXCopy.self) { file in
+            DOCXViewer(source: file.document, fileURL: file.fileURL)
+                .id(file.document.id)
+        }
+        .environment(\.locale, Locale(identifier: "de"))
     }
 }
 
@@ -137,6 +143,7 @@ struct DocumentEditor: View {
                 case .spelling: SpellingPanel(controls: editing)
                 case .comments, .compose: CommentsPanel(controls: editing, compose: panel == .compose)
                 case .info: DocumentInfo(source: document, fileURL: fileURL, controls: editing)
+                case .openingChecklist: TestChecklist(version: .opening)
                 case .colorsChecklist: TestChecklist(version: .colors)
                 case .checklist: TestChecklist(version: .writer)
                 case .tourChecklist: TestChecklist(version: .tour)

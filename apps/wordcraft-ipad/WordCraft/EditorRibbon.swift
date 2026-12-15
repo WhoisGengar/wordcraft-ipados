@@ -470,6 +470,7 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
+            Button("Test checklist 7.0", systemImage: "checklist") { controls.panel = .openingChecklist }
             Button("Test checklist 6.0", systemImage: "checklist") { controls.panel = .colorsChecklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
