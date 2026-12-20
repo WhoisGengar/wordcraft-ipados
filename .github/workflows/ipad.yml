@@ -105,6 +105,12 @@ jobs:
           xcrun lipo Payload/WordCraft.app/WordCraft -verify_arch arm64
           ditto -c -k --keepParent --norsrc Payload WordCraft.ipa
           unzip -tq WordCraft.ipa
+          test -f Payload/WordCraft.app/Desktop/index.html
+          # Keep the complete IPA above and also support transfers capped at 32 MiB.
+          split -b 24m -a 1 WordCraft.ipa WordCraft-Teil-
+          shasum -a 256 WordCraft.ipa > WordCraft.sha256
+          cat WordCraft-Teil-* | cmp - WordCraft.ipa
+          test ! -e WordCraft-Teil-c
 
       - name: IPA für die lokale Signierung bereitstellen
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -114,3 +120,25 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      - name: Paket für begrenzte Übertragungen (Teil a)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WordCraft-Teil-a
+          path: |
+            ${{ runner.temp }}/WordCraft-Teil-a
+            ${{ runner.temp }}/WordCraft.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+      - name: Paket für begrenzte Übertragungen (Teil b)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WordCraft-Teil-b
+          path: |
+            ${{ runner.temp }}/WordCraft-Teil-b
+            ${{ runner.temp }}/WordCraft.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
