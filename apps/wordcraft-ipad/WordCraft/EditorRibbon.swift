@@ -445,6 +445,9 @@ struct EditorRibbon: View {
 
     @ViewBuilder private var files: some View {
         group("Document") {
+            Button("PC mode", systemImage: "desktopcomputer") { controls.openDesktop = true }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+                .help("Open a separate DOCX copy in PC mode")
             Button("Templates", systemImage: "rectangle.grid.2x2") { controls.panel = .templates }
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Button("Document details", systemImage: "info.circle") { controls.panel = .info }
@@ -470,11 +473,12 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 7.0", systemImage: "checklist") { controls.panel = .openingChecklist }
-            Button("Test checklist 6.0", systemImage: "checklist") { controls.panel = .colorsChecklist }
+            Button("Test checklist 8.0", systemImage: "checklist") { controls.panel = .desktopChecklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
+                Button("Test checklist 7.0") { controls.panel = .openingChecklist }
+                Button("Test checklist 6.0") { controls.panel = .colorsChecklist }
                 Button("Test checklist 5.0") { controls.panel = .checklist }
                 Button("Test checklist 4.0") { controls.panel = .studioChecklist }
                 Button("Test checklist 3.0") { controls.panel = .gestureChecklist }

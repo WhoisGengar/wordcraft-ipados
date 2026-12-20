@@ -24,6 +24,7 @@ struct DocumentEditor: View {
     @State private var statistics = false
     @State private var previewing = false
     @State private var choosingFile = false
+    @State private var desktop: DesktopInput?
     @State private var exportCopy: DOCXCopy?
     @State private var workingCopy: WorkingCopy?
     @State private var savingCopy = false
@@ -138,11 +139,21 @@ struct DocumentEditor: View {
                     .disabled(converting)
                 }
             }
+            .fullScreenCover(item: $desktop) { DesktopEditor(input: $0) }
+            .onChange(of: editing.openDesktop) { _, open in
+                guard open else { return }
+                editing.openDesktop = false
+                let snapshot = document
+                convert({ try DocumentExchange.export(snapshot) }) { copy in
+                    desktop = DesktopInput(copy: copy, url: fileURL)
+                }
+            }
             .sheet(item: $editing.panel) { panel in
                 switch panel {
                 case .spelling: SpellingPanel(controls: editing)
                 case .comments, .compose: CommentsPanel(controls: editing, compose: panel == .compose)
                 case .info: DocumentInfo(source: document, fileURL: fileURL, controls: editing)
+                case .desktopChecklist: TestChecklist(version: .desktop)
                 case .openingChecklist: TestChecklist(version: .opening)
                 case .colorsChecklist: TestChecklist(version: .colors)
                 case .checklist: TestChecklist(version: .writer)

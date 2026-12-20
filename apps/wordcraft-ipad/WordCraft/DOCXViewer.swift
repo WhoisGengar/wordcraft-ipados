@@ -54,6 +54,7 @@ struct DOCXViewer: View {
     @State private var converted: RichDocument?
     @State private var notice: Notice?
     @State private var showTests = false
+    @State private var desktop: DesktopInput?
 
     private struct Notice: Identifiable {
         let id = UUID()
@@ -61,9 +62,12 @@ struct DOCXViewer: View {
         let message: String
     }
 
-    private var actions: some View {
-        Button("Create editable copy", systemImage: "doc.badge.plus") { confirmCopy = true }
-            .buttonStyle(.borderedProminent)
+    @ViewBuilder private var actions: some View {
+        Button("Edit DOCX in PC mode", systemImage: "desktopcomputer") {
+            desktop = DesktopInput(copy: source, url: fileURL)
+        }.buttonStyle(.borderedProminent).frame(minHeight: 44)
+        Button("RTF copy", systemImage: "doc.badge.plus") { confirmCopy = true }
+            .buttonStyle(.bordered)
             .keyboardShortcut("s", modifiers: [.command, .shift])
             .disabled(converting || saving)
             .frame(minHeight: 44)
@@ -111,11 +115,12 @@ struct DOCXViewer: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Test checklist 7.0", systemImage: "checklist") { showTests = true }
-                    .labelStyle(.iconOnly).help("Test checklist 7.0")
+                Button("Test checklist 8.0", systemImage: "checklist") { showTests = true }
+                    .labelStyle(.iconOnly).help("Test checklist 8.0")
             }
         }
-        .sheet(isPresented: $showTests) { TestChecklist(version: .opening) }
+        .sheet(isPresented: $showTests) { TestChecklist(version: .desktop) }
+        .fullScreenCover(item: $desktop) { DesktopEditor(input: $0) }
         .overlay {
             if converting {
                 ProgressView("Converting document…").padding(24)

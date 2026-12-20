@@ -93,7 +93,7 @@ final class ReviewLayoutManager: PaperLayoutManager {
 }
 
 enum EditorPanel: String, Identifiable {
-    case spelling, comments, compose, info, openingChecklist, colorsChecklist, checklist, previousChecklist, writingChecklist, tourChecklist, gestureChecklist, studioChecklist, notes, presets, paragraph, borders, bullets, numbers, outline, templates, navigation, pages
+    case spelling, comments, compose, info, desktopChecklist, openingChecklist, colorsChecklist, checklist, previousChecklist, writingChecklist, tourChecklist, gestureChecklist, studioChecklist, notes, presets, paragraph, borders, bullets, numbers, outline, templates, navigation, pages
     var id: String { rawValue }
 }
 

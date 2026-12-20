@@ -10,6 +10,7 @@ final class EditingControls: ObservableObject {
     @Published var replaceImage: ObjectTarget?
     @Published var panel: EditorPanel?
     @Published var noteCount = 0
+    @Published var openDesktop = false
     @Published var copyFormat: CopyFormat?
     var commentSelection = NSRange(location: 0, length: 0)
 

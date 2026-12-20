@@ -4,6 +4,33 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 8.0 – PC-Modus
+
+Öffne eine DOCX-Datei und tippe auf **Im PC-Modus bearbeiten**. Die App übergibt die
+unveränderten DOCX-Daten an die lokal eingebundene WebAssembly-Ausgabe von WordCraft 0.21.0.
+Bei einer RTF-Datei öffnet **Datei → PC-Modus** eine separate konvertierte DOCX-Kopie.
+Sichere Änderungen über **Kopie sichern** unter neuem Namen. Für eine Druckfassung wähle
+**PDF**. Die Vorschau und der bisherige RTF-Editor bleiben verfügbar.
+
+Die Arbeitskopie im PC-Modus ist bis zum Speichern flüchtig. Sichere regelmäßig und vor
+dem App-Wechsel. Der PC-Modus verwendet die deutsche Sprachwahl der offiziellen Webausgabe.
+Einzelne Texte können englisch sein. Zugriffe auf externe Programme, Onlinedienste und
+lokale PC-Dateipfade sind eingeschränkt. Prüfe die Formatierung vor der Weitergabe.
+Die Liste unter **Datei → Testliste 8.0** enthält 13 Aufgaben.
+
+### Herkunft und Build
+
+Der zusätzliche Editor verwendet die [offizielle Ausgabe 0.21.0](https://github.com/storytold/wordcraft/releases/tag/v0.21.0)
+des ArtCraft-Teams. Das Xcode-Buildskript `bundle-desktop.py` prüft die SHA-256-Prüfsumme
+und übernimmt die Distribution einschließlich Lizenz-, Herkunfts- und Schriftinformationen
+in den App-Ordner `Desktop`. Beim ersten Build ist Netzwerkzugang erforderlich.
+Die Startseite wird auf Deutsch und den dokumentierten Seitenmodus umgestellt.
+Das eingebettete WebKit-Fenster stellt die Oberfläche und den Rust-Dokumentkern derselben
+Veröffentlichung gemeinsam bereit. Dies ist eine Abweichung von der Empfehlung für reine
+Rust-Oberflächen, um den vorhandenen Editor ohne Neuentwicklung auf iPadOS zu nutzen.
+Eine private URL lädt ausschließlich gebündelte Ressourcen und die gewählte Dateikopie.
+Der Adapter leitet Speicherereignisse an den iPad-Dateidialog weiter.
+
 ## WordCraft 7.0 – DOCX direkt öffnen
 
 Tippe in der Dokumentübersicht auf eine DOCX-Datei. Auch über **Dateien → Öffnen mit → WordCraft**

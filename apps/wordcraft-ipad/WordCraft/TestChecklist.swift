@@ -12,6 +12,28 @@ struct TestGroup: Identifiable {
     let items: [TestStep]
     var id: String { title }
 
+    static let desktop = [
+        TestGroup(title: String(localized: "Desktop group 1"), items: [
+            TestStep(id: 1, title: String(localized: "Desktop title 1"), detail: String(localized: "Desktop step 1")),
+            TestStep(id: 2, title: String(localized: "Desktop title 2"), detail: String(localized: "Desktop step 2")),
+            TestStep(id: 3, title: String(localized: "Desktop title 3"), detail: String(localized: "Desktop step 3")),
+            TestStep(id: 4, title: String(localized: "Desktop title 4"), detail: String(localized: "Desktop step 4")),
+        ]),
+        TestGroup(title: String(localized: "Desktop group 2"), items: [
+            TestStep(id: 5, title: String(localized: "Desktop title 5"), detail: String(localized: "Desktop step 5")),
+            TestStep(id: 6, title: String(localized: "Desktop title 6"), detail: String(localized: "Desktop step 6")),
+            TestStep(id: 7, title: String(localized: "Desktop title 7"), detail: String(localized: "Desktop step 7")),
+            TestStep(id: 8, title: String(localized: "Desktop title 8"), detail: String(localized: "Desktop step 8")),
+            TestStep(id: 9, title: String(localized: "Desktop title 9"), detail: String(localized: "Desktop step 9")),
+        ]),
+        TestGroup(title: String(localized: "Desktop group 3"), items: [
+            TestStep(id: 10, title: String(localized: "Desktop title 10"), detail: String(localized: "Desktop step 10")),
+            TestStep(id: 11, title: String(localized: "Desktop title 11"), detail: String(localized: "Desktop step 11")),
+            TestStep(id: 12, title: String(localized: "Desktop title 12"), detail: String(localized: "Desktop step 12")),
+            TestStep(id: 13, title: String(localized: "Desktop title 13"), detail: String(localized: "Desktop step 13")),
+        ]),
+    ]
+
     static let opening = [
         TestGroup(title: String(localized: "Open group 1"), items: [
             TestStep(id: 1, title: String(localized: "Open title 1"), detail: String(localized: "Open step 1")),
@@ -215,13 +237,14 @@ struct TestGroup: Identifiable {
 }
 
 enum ChecklistVersion: String {
-    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0", writer = "5.0", colors = "6.0", opening = "7.0"
+    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0", writer = "5.0", colors = "6.0", opening = "7.0", desktop = "8.0"
 
     var groups: [TestGroup] {
         switch self {
         case .review: return TestGroup.previous
         case .writing: return TestGroup.writing
         case .tour: return TestGroup.all
+        case .desktop: return TestGroup.desktop
         case .opening: return TestGroup.opening
         case .colors: return TestGroup.colors
         case .writer: return TestGroup.writer
@@ -235,6 +258,7 @@ enum ChecklistVersion: String {
         case .review: return String(localized: "Test checklist 1.2")
         case .writing: return String(localized: "Test checklist 1.6")
         case .tour: return String(localized: "Test checklist 2.0")
+        case .desktop: return String(localized: "Test checklist 8.0")
         case .opening: return String(localized: "Test checklist 7.0")
         case .colors: return String(localized: "Test checklist 6.0")
         case .writer: return String(localized: "Test checklist 5.0")
@@ -285,7 +309,7 @@ struct TestChecklist: View {
     let version: ChecklistVersion
     @AppStorage private var saved: Data
 
-    init(version: ChecklistVersion = .opening) {
+    init(version: ChecklistVersion = .desktop) {
         self.version = version
         _saved = AppStorage(wrappedValue: Data(), "wordcraft.checklist." + version.rawValue)
     }

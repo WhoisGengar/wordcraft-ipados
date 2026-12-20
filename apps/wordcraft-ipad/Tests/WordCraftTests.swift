@@ -1,3 +1,4 @@
+import WebKit
 import QuickLook
 import UniformTypeIdentifiers
 import SwiftUI
@@ -1923,5 +1924,84 @@ extension WordCraftTests {
     func testOpeningChecklist() async throws {
         try await checkListScreen(version: .opening, expected: "Testliste 7.0")
         XCTAssertTrue(TestProgress().report(version: .opening).contains("WordCraft 7.0"))
+    }
+}
+
+extension WordCraftTests {
+    @MainActor
+    func testDesktopOpensEditsAndExportsOffline() async throws {
+        // Original worksheet, generated with our existing DOCX writer.
+        let original = RichDocument(text: NSAttributedString(string: "Schulgarten\n\nMesswerte am Montag"))
+        let source = try DocumentExchange.export(original)
+        let input = DesktopInput(copy: source, url: nil)
+        let session = DesktopSession()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: DesktopSurface(session: session, input: input))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(120)
+        while !session.ready && !session.stopped && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        let web = try XCTUnwrap(session.web)
+        let state = try? await web.evaluateJavaScript("document.readyState + ' ' + document.body.innerText.slice(0,100) + ' ' + typeof window.wordcraft")
+        XCTAssertTrue(session.ready, "\(String(describing: state)) \(session.error ?? "")")
+        guard session.ready else { return }
+        let result = try await web.callAsyncJavaScript("""
+            for(let i=0;i<50;i++) {
+                const doc = await window.wordcraft.docInspect({text:true});
+                if (JSON.stringify(doc).includes("Schulgarten")) break;
+                await new Promise(resolve=>setTimeout(resolve,100));
+            }
+            const list = await window.wordcraft.commands();
+            await window.wordcraft.execute('text.insert',{text:'Temperatur '});
+            return JSON.stringify(list).includes('text.insert');
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(result as? Bool, true)
+        try await Task.sleep(for: .seconds(1))
+        let image = try await web.takeSnapshot(configuration: nil)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "PCModus"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        await session.save(pdf: false)
+        let output = try XCTUnwrap(session.output)
+        XCTAssertEqual(output.url.pathExtension.lowercased(), "docx")
+        let reopened = try DocumentExchange.readCopy(from: output.url)
+        XCTAssertTrue(reopened.text.string.contains("Schulgarten"))
+        XCTAssertTrue(reopened.text.string.contains("Temperatur"))
+        XCTAssertEqual(try DocumentExchange.editableCopy(of: source).text.string, original.text.string)
+        session.finish(false)
+        XCTAssertTrue(session.canRetry)
+        XCTAssertTrue(session.needsConfirmation)
+        session.retry()
+        session.finish(true)
+        await session.save(pdf: true)
+        let pdf = try XCTUnwrap(session.output)
+        XCTAssertGreaterThan(try XCTUnwrap(PDFDocument(url: pdf.url)).pageCount, 0)
+    }
+
+    @MainActor
+    func testDesktopResourceIsolationAndCopyNames() throws {
+        let copy = DOCXCopy(data: Data("Daten".utf8))
+        let assets = DesktopAssets(source: DesktopInput(copy: copy, url: nil))
+        let input = try XCTUnwrap(URL(string: "wordcraft-pc://local/input"))
+        XCTAssertEqual(try assets.resource(input).0, copy.data)
+        for link in ["https://local/input", "wordcraft-pc://external/input", "wordcraft-pc://local/Info.plist"] {
+            let url = try XCTUnwrap(URL(string: link))
+            XCTAssertThrowsError(try assets.resource(url))
+        }
+        let file = try DesktopOutput(name: "../../Entwurf.docx", data: copy.data)
+        XCTAssertEqual(file.url.lastPathComponent, "Entwurf-Kopie.docx")
+        XCTAssertEqual(try Data(contentsOf: file.url), copy.data)
+        XCTAssertThrowsError(try DesktopOutput(name: ".docx", data: copy.data))
+    }
+
+    @MainActor
+    func testDesktopChecklist() async throws {
+        try await checkListScreen(version: .desktop, expected: "Testliste 8.0")
+        XCTAssertTrue(TestProgress().report(version: .desktop).contains("WordCraft 8.0"))
     }
 }
