@@ -840,3 +840,6 @@
 "Desktop step 12" = "Öffne deine ursprüngliche DOCX-Datei. Die Änderungen an der Kopie dürfen darin nicht enthalten sein.";
 "Desktop title 13" = "Bisheriger Editor";
 "Desktop step 13" = "Öffne ein RTF-Dokument. Wähle „Datei → PC-Modus“ und prüfe die separate DOCX-Kopie. Dein RTF bleibt unabhängig davon.";
+"Open PC file…" = "PC-Datei öffnen…";
+"Save current version" = "Aktuellen Stand sichern";
+"Retry last export" = "Letzten Export erneut sichern";

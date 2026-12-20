@@ -4,7 +4,20 @@ import UniformTypeIdentifiers
 
 // The official 0.21.0 distribution shares WordApp with the desktop product.
 // Its documented page-host protocol transfers file bytes, never device paths.
-struct DesktopInput: Identifiable {
+struct DesktopInput: Identifiable, Sendable {
+    static let extensions = ["docx", "doc", "odt", "rtf", "txt", "html", "htm", "md", "tex"]
+    static var types: [UTType] {
+        Array(Set(extensions.compactMap { UTType(filenameExtension: $0) }))
+    }
+
+    init(file: URL) throws {
+        guard Self.extensions.contains(file.pathExtension.lowercased()) else {
+            throw CocoaError(.fileReadUnsupportedScheme)
+        }
+        name = file.lastPathComponent
+        bytes = try DocumentExchange.readBytes(from: file)
+    }
+
     let id = UUID()
     let bytes: Data
     let name: String
@@ -306,13 +319,21 @@ struct DesktopEditor: View {
                 Button("PDF") { Task { await session.save(pdf: true) } }
                     .disabled(!session.ready || session.busy || session.canRetry)
                     .frame(minWidth: 44, minHeight: 44)
-                Button {
-                    if session.canRetry { session.retry() } else { Task { await session.save(pdf: false) } }
-                } label: {
-                    Text(session.canRetry ? LocalizedStringKey("Retry saving") : LocalizedStringKey("Save a copy"))
+                if session.canRetry {
+                    Menu {
+                        Button("Save current version") { Task { await session.save(pdf: false) } }
+                            .disabled(!session.ready)
+                        Button("Retry last export") { session.retry() }
+                    } label: {
+                        Label("Retry saving", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(session.busy)
+                } else {
+                    Button("Save a copy") { Task { await session.save(pdf: false) } }
+                        .buttonStyle(.borderedProminent).tint(.white)
+                        .foregroundStyle(Color(red: 0.1, green: 0.26, blue: 0.49))
+                        .disabled(!session.ready || session.busy)
                 }
-                .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(Color(red: 0.1, green: 0.26, blue: 0.49))
-                .disabled((!session.ready && !session.canRetry) || session.busy)
             }.padding(.horizontal, 12).foregroundStyle(.white)
             .background(Color(red: 0.1, green: 0.26, blue: 0.49))
             DesktopSurface(session: session, input: input)

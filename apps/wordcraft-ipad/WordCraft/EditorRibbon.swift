@@ -444,10 +444,16 @@ struct EditorRibbon: View {
     }
 
     @ViewBuilder private var files: some View {
-        group("Document") {
+        group("PC mode") {
+            Button("Open PC file…", systemImage: "folder") { controls.chooseDesktop = true }
+                .padding(.horizontal, 8).frame(minHeight: 44)
+                .keyboardShortcut("o", modifiers: [.command, .shift])
             Button("PC mode", systemImage: "desktopcomputer") { controls.openDesktop = true }
                 .padding(.horizontal, 8).frame(minHeight: 44)
                 .help("Open a separate DOCX copy in PC mode")
+        }
+        Divider().frame(height: 52)
+        group("Document") {
             Button("Templates", systemImage: "rectangle.grid.2x2") { controls.panel = .templates }
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Button("Document details", systemImage: "info.circle") { controls.panel = .info }

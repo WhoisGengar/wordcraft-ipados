@@ -9,6 +9,7 @@ wieder als DOCX exportieren.
 Öffne eine DOCX-Datei und tippe auf **Im PC-Modus bearbeiten**. Die App übergibt die
 unveränderten DOCX-Daten an die lokal eingebundene WebAssembly-Ausgabe von WordCraft 0.21.0.
 Bei einer RTF-Datei öffnet **Datei → PC-Modus** eine separate konvertierte DOCX-Kopie.
+Über **Datei → PC-Datei öffnen…** kannst du auch DOC, ODT, RTF, TXT, HTML, Markdown und LaTeX direkt an den PC-Modus übergeben. Wähle eine Originaldatei ohne WordCraft-spezifische RTF-Anhänge.
 Sichere Änderungen über **Kopie sichern** unter neuem Namen. Für eine Druckfassung wähle
 **PDF**. Die Vorschau und der bisherige RTF-Editor bleiben verfügbar.
 

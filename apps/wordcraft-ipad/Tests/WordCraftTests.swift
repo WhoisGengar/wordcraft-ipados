@@ -1929,6 +1929,77 @@ extension WordCraftTests {
 
 extension WordCraftTests {
     @MainActor
+    func testDesktopWorksheetWithTableAndFigure() async throws {
+        // Original chart and sample data drawn for this regression test.
+        let graph = UIGraphicsImageRenderer(size: CGSize(width: 440, height: 190)).image { ctx in
+            UIColor.white.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 440, height: 190))
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 12, y: 150))
+            path.addLine(to: CGPoint(x: 400, y: 150))
+            path.move(to: CGPoint(x: 20, y: 10))
+            path.addLine(to: CGPoint(x: 20, y: 164))
+            UIColor.darkGray.setStroke()
+            path.lineWidth = 2
+            path.stroke()
+            path.removeAllPoints()
+            path.move(to: CGPoint(x: 20, y: 125))
+            path.addLine(to: CGPoint(x: 180, y: 50))
+            path.addLine(to: CGPoint(x: 380, y: 110))
+            UIColor.systemGreen.setStroke()
+            path.lineWidth = 5
+            path.stroke()
+        }
+        let picture = try DocumentObject.photo(XCTUnwrap(graph.pngData()))
+        var table = DocumentObject(cells: [["Zeit","Temperatur"],["08:00","12 °C"],["14:00","21 °C"]])
+        table.applyTheme(TableTheme.styles[0])
+        let controls = EditingControls()
+        let view = TestTextView()
+        controls.view = view
+        view.attributedText = NSAttributedString(string: "Temperatur im Schulgarten\n\n",
+                                                attributes: [.font: UIFont.boldSystemFont(ofSize: 24)])
+        view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
+        try controls.put(picture, replacing: nil)
+        try controls.put(table, replacing: nil)
+        let original = try DocumentExchange.export(RichDocument(text: view.attributedText))
+        let file = try temporaryCopy(original.data)
+        let input = try DesktopInput(file: file)
+        let session = DesktopSession()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: DesktopSurface(session: session, input: input))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let deadline = ContinuousClock.now + .seconds(90)
+        while !session.ready && !session.stopped && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        XCTAssertTrue(session.ready)
+        let web = try XCTUnwrap(session.web)
+        let loaded = try await web.callAsyncJavaScript("""
+            for(let i=0;i<60;i++) {
+                const doc = await window.wordcraft.docInspect({text:true});
+                if(JSON.stringify(doc).includes("Schulgarten")) return true;
+                await new Promise(resolve=>setTimeout(resolve,200));
+            }
+            return false;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(loaded as? Bool, true)
+        let image = try await web.takeSnapshot(configuration: nil)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Arbeitsblatt"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        await session.save(pdf: false)
+        let output = try XCTUnwrap(session.output)
+        view.attributedText = try DocumentExchange.readCopy(from: output.url).text
+        XCTAssertTrue(controls.objects().contains { $0.model.picture != nil })
+        XCTAssertTrue(controls.objects().contains { $0.model.cells == table.cells })
+        XCTAssertEqual(try Data(contentsOf: file), original.data)
+    }
+
+    @MainActor
     func testDesktopOpensEditsAndExportsOffline() async throws {
         // Original worksheet, generated with our existing DOCX writer.
         let original = RichDocument(text: NSAttributedString(string: "Schulgarten\n\nMesswerte am Montag"))
@@ -1981,6 +2052,21 @@ extension WordCraftTests {
         await session.save(pdf: true)
         let pdf = try XCTUnwrap(session.output)
         XCTAssertGreaterThan(try XCTUnwrap(PDFDocument(url: pdf.url)).pageCount, 0)
+    }
+
+    @MainActor
+    func testDesktopFilePickerPreservesOriginalBytesAndFormat() throws {
+        let data = Data("# Frühling".utf8)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("Versuch.MD")
+        try data.write(to: url)
+        let opened = try DesktopInput(file: url)
+        XCTAssertEqual(opened.name, "Versuch.MD")
+        XCTAssertEqual(opened.bytes, data)
+        XCTAssertEqual(try Data(contentsOf: url), data)
+        XCTAssertThrowsError(try DesktopInput(file: dir.appendingPathComponent("Programm.exe")))
     }
 
     @MainActor

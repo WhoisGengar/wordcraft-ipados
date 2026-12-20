@@ -87,7 +87,7 @@ enum DocumentExchange {
         return String(localized: "The file could not be opened or saved.")
     }
 
-    static func readCopy(from url: URL) throws -> RichDocument {
+    static func readBytes(from url: URL) throws -> Data {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
 
@@ -98,7 +98,11 @@ enum DocumentExchange {
         }
         if let coordinationError { throw coordinationError }
         guard let result else { throw CocoaError(.fileReadUnknown) }
-        return try editableCopy(of: DOCXCopy(data: result.get()))
+        return try result.get()
+    }
+
+    static func readCopy(from url: URL) throws -> RichDocument {
+        try editableCopy(of: DOCXCopy(data: readBytes(from: url)))
     }
 
     static func editableCopy(of source: DOCXCopy) throws -> RichDocument {

@@ -140,6 +140,14 @@ struct DocumentEditor: View {
                 }
             }
             .fullScreenCover(item: $desktop) { DesktopEditor(input: $0) }
+            .fileImporter(isPresented: $editing.chooseDesktop, allowedContentTypes: DesktopInput.types) { result in
+                switch result {
+                case .success(let url):
+                    convert({ try DesktopInput(file: url) }) { desktop = $0 }
+                case .failure(let error):
+                    failure = DocumentExchange.message(for: error)
+                }
+            }
             .onChange(of: editing.openDesktop) { _, open in
                 guard open else { return }
                 editing.openDesktop = false
