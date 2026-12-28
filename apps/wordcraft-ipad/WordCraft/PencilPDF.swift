@@ -384,7 +384,7 @@ struct PencilPDF: View {
                 .labelStyle(.iconOnly).frame(width: 44, height: 44).disabled(book.index == 0)
             Menu {
                 ForEach(0..<count, id: \.self) { index in
-                    Button { book.move(to: index) } label: { Text("Page") + Text(verbatim: " \(index + 1)") }
+                    Button { book.move(to: index) } label: { Text(verbatim: String(localized: "Page") + " \(index + 1)") }
                 }
             } label: {
                 Text(verbatim: "\(book.index + 1) / \(count)").monospacedDigit().frame(minHeight: 44)

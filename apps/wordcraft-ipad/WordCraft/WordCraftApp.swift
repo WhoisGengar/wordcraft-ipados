@@ -85,7 +85,7 @@ struct DocumentEditor: View {
             }
     }
 
-    var body: some View {
+    private var documentSurface: some View {
         editorContent
             .onAppear { editing.layout = document.layout; editing.fileURL = fileURL }
             .onChange(of: fileURL) { _, url in editing.fileURL = url }
@@ -145,6 +145,10 @@ struct DocumentEditor: View {
                     .disabled(converting)
                 }
             }
+    }
+
+    private var withDesktop: some View {
+        documentSurface
             .fullScreenCover(item: $desktop) { DesktopEditor(input: $0) }
             .fileImporter(isPresented: $editing.chooseDesktop, allowedContentTypes: DesktopInput.types) { result in
                 switch result {
@@ -162,6 +166,10 @@ struct DocumentEditor: View {
                     desktop = DesktopInput(copy: copy, url: fileURL)
                 }
             }
+    }
+
+    private var withPanels: some View {
+        withDesktop
             .sheet(item: $editing.panel) { panel in
                 switch panel {
                 case .spelling: SpellingPanel(controls: editing)
@@ -189,6 +197,10 @@ struct DocumentEditor: View {
                 case .gestureChecklist: TestChecklist(version: .gestures)
                 }
             }
+    }
+
+    private var withCopies: some View {
+        withPanels
             .onChange(of: editing.copyFormat) { _, value in
                 guard let value else { return }
                 workingCopy = WorkingCopy(source: document, format: value)
@@ -209,6 +221,10 @@ struct DocumentEditor: View {
                 PagePreview(source: document, filename: fileURL?.deletingPathExtension().lastPathComponent ?? "WordCraft",
                             layout: $editing.layout)
             }
+    }
+
+    var body: some View {
+        withCopies
             .confirmationDialog("Import DOCX as an editable RTF copy?", isPresented: $confirmImport,
                                 titleVisibility: .visible) {
                 Button("Choose DOCX…") { choosingFile = true }
@@ -235,7 +251,7 @@ struct DocumentEditor: View {
                 if case .failure(let error) = result { failure = DocumentExchange.message(for: error) }
             }
             .alert("Document Error", isPresented: Binding(
-                get: { failure != nil }, set: { if !$0 { failure = nil } }
+                get: { self.failure != nil }, set: { visible in if !visible { self.failure = nil } }
             )) {
                 Button("OK", role: .cancel) {}
             } message: {
