@@ -2165,12 +2165,36 @@ extension WordCraftTests {
         let source = try XCTUnwrap(PDFDocument(data: sample.data))
         let copy = try XCTUnwrap(PDFDocument(data: result.data))
         XCTAssertEqual(copy.pageCount, source.pageCount)
-        func thumbnail(_ document: PDFDocument, _ index: Int) throws -> Data {
+        // Compare page content at 1:1 in one color space. PDFKit thumbnails
+        // include presentation details and PNG encoders may vary their metadata.
+        func pixels(_ document: PDFDocument, _ index: Int) throws -> Data {
             let page = try XCTUnwrap(document.page(at: index))
-            return try XCTUnwrap(page.thumbnail(of: CGSize(width: 270, height: 360), for: .cropBox).pngData())
+            let ref = try XCTUnwrap(page.pageRef)
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 540, height: 720, bitsPerComponent: 8,
+                                                  bytesPerRow: 540 * 4, space: space,
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(UIColor.white.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: 540, height: 720))
+            context.drawPDFPage(ref)
+            return Data(bytes: try XCTUnwrap(context.data), count: context.bytesPerRow * context.height)
         }
-        XCTAssertNotEqual(try thumbnail(source, 0), try thumbnail(copy, 0))
-        XCTAssertEqual(try thumbnail(source, 1), try thumbnail(copy, 1))
+        let untouched = try XCTUnwrap(copy.page(at: 1))
+        let original = try XCTUnwrap(source.page(at: 1))
+        XCTAssertTrue(untouched.string?.contains("Ergebnisse") == true)
+        XCTAssertEqual(untouched.string, original.string)
+        XCTAssertEqual(untouched.bounds(for: .cropBox), original.bounds(for: .cropBox))
+        XCTAssertNotEqual(try pixels(source, 0), try pixels(copy, 0))
+        XCTAssertEqual(try pixels(source, 1), try pixels(copy, 1))
+        let annotated = try pixels(copy, 0)
+        let bluePixels = stride(from: 0, to: annotated.count, by: 4).filter { offset in
+            Int(annotated[offset + 2]) - Int(annotated[offset]) > 120
+        }
+        XCTAssertFalse(bluePixels.isEmpty)
+        XCTAssertTrue(bluePixels.allSatisfy { offset in
+            let x = offset / 4 % 540, y = offset / 4 / 540
+            return (45...305).contains(x) && (98...143).contains(y)
+        })
         XCTAssertEqual(try PencilPaper.export(sample, drawings: [:]).data, sample.data)
         XCTAssertThrowsError(try PencilPaper.export(sample, drawings: [2: ink]))
         XCTAssertThrowsError(try PencilPaper.export(PDFCopy(data: Data()), drawings: [0: ink]))
