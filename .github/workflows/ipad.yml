@@ -107,7 +107,7 @@ jobs:
           unzip -tq WordCraft.ipa
           test -f Payload/WordCraft.app/Desktop/index.html
           # Keep the complete IPA above and also support transfers capped at 32 MiB.
-          split -b 24m -a 1 WordCraft.ipa WordCraft-Teil-
+          split -b 27m -a 1 WordCraft.ipa WordCraft-Teil-
           shasum -a 256 WordCraft.ipa > WordCraft.sha256
           cat WordCraft-Teil-* | cmp - WordCraft.ipa
           test ! -e WordCraft-Teil-c
