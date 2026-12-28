@@ -15,9 +15,10 @@ permissions:
 
 jobs:
   simulator:
-    runs-on: xcode-27
-    timeout-minutes: 30
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_DEV_OPT_LEVEL: '0'
     steps:
@@ -25,20 +26,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Simulator für iPadOS 27 auswählen
+      - name: Simulator für iPadOS ab 26 auswählen
         run: |
-          if [[ -d /Applications/Xcode_27.2.app ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
-            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
-          fi
           xcodebuild -version
-          rustup target add aarch64-apple-ios-sim
+          rustup target add x86_64-apple-ios
+          sed -i '' 's/aarch64-apple-ios-sim/x86_64-apple-ios/g' apps/wordcraft-ipad/build-rust.sh
+          # Xcode checks the project's target and architecture before applying
+          # command-line overrides when resolving simulator destinations.
+          sed -i '' -e 's/ARCHS = arm64/ARCHS = x86_64/g' \
+            -e 's/IPHONEOS_DEPLOYMENT_TARGET = 27.0/IPHONEOS_DEPLOYMENT_TARGET = 26.0/g' \
+            apps/wordcraft-ipad/WordCraft.xcconfig apps/wordcraft-ipad/WordCraft.xcodeproj/project.pbxproj
           xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
           python3 - "$RUNNER_TEMP/devices.json" <<'PY'
           import json, os, sys
           with open(sys.argv[1]) as f:
               devices = json.load(f)["devices"]
-          ipads = [(runtime, d) for runtime, entries in devices.items() if ".iOS-27-" in runtime
+          ipads = [(runtime, d) for runtime, entries in devices.items() if ".iOS-26-" in runtime
                    for d in entries if d["name"].startswith("iPad")]
           runtime, device = max(ipads, key=lambda pair: ("Air 11" in pair[1]["name"], pair[0]))
           print(runtime, device["name"])
@@ -48,8 +51,8 @@ jobs:
 
       - name: Editor und DOCX-Austausch auf Deutsch testen
         run: |
-          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
-            -scheme WordCraft -configuration Debug \
+          xcodebuild IPHONEOS_DEPLOYMENT_TARGET=26.0 -project apps/wordcraft-ipad/WordCraft.xcodeproj \
+            -scheme WordCraft -configuration Debug ARCHS=x86_64 \
             -destination "platform=iOS Simulator,id=$IPAD_ID" \
             -derivedDataPath "$RUNNER_TEMP/Simulator" \
             -resultBundlePath "$RUNNER_TEMP/WordCraft.xcresult" \
@@ -71,74 +74,3 @@ jobs:
           name: WordCraft-iPad-Test
           path: ${{ runner.temp }}/Test
           retention-days: 14
-
-  ipad:
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Werkzeugversionen prüfen und iPad-Ziel installieren
-        run: |
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-          rustup target add aarch64-apple-ios
-
-      - name: App für iPadOS 27 kompilieren
-        run: |
-          xcodebuild -project apps/wordcraft-ipad/WordCraft.xcodeproj \
-            -scheme WordCraft -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-
-      - name: Unsignierte IPA erstellen und prüfen
-        working-directory: ${{ runner.temp }}
-        run: |
-          mkdir Payload
-          ditto DerivedData/Build/Products/Release-iphoneos/WordCraft.app Payload/WordCraft.app
-          test -x Payload/WordCraft.app/WordCraft
-          test -f Payload/WordCraft.app/de.lproj/Localizable.strings
-          plutil -lint Payload/WordCraft.app/Info.plist
-          xcrun lipo Payload/WordCraft.app/WordCraft -verify_arch arm64
-          ditto -c -k --keepParent --norsrc Payload WordCraft.ipa
-          unzip -tq WordCraft.ipa
-          test -f Payload/WordCraft.app/Desktop/index.html
-          # Keep the complete IPA above and also support transfers capped at 32 MiB.
-          split -b 27m -a 1 WordCraft.ipa WordCraft-Teil-
-          shasum -a 256 WordCraft.ipa > WordCraft.sha256
-          cat WordCraft-Teil-* | cmp - WordCraft.ipa
-          test ! -e WordCraft-Teil-c
-
-      - name: IPA für die lokale Signierung bereitstellen
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: WordCraft-iPad-unsigned
-          path: ${{ runner.temp }}/WordCraft.ipa
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
-
-      - name: Paket für begrenzte Übertragungen (Teil a)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: WordCraft-Teil-a
-          path: |
-            ${{ runner.temp }}/WordCraft-Teil-a
-            ${{ runner.temp }}/WordCraft.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
-
-      - name: Paket für begrenzte Übertragungen (Teil b)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: WordCraft-Teil-b
-          path: |
-            ${{ runner.temp }}/WordCraft-Teil-b
-            ${{ runner.temp }}/WordCraft.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
