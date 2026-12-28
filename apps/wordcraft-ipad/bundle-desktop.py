@@ -6,8 +6,8 @@ import re
 import subprocess
 import zipfile
 
-VERSION = "0.21.0"
-HASH = "56bb1f196094694004d5439115df44375d40f852d810f1506e2b443fa4451b3f"
+VERSION = "0.22.0"
+HASH = "ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40"
 stem = "wordcraft-web-" + VERSION
 url = f"https://github.com/storytold/wordcraft/releases/download/v{VERSION}/{stem}.zip"
 out = Path(os.environ["TARGET_BUILD_DIR"]) / os.environ["UNLOCALIZED_RESOURCES_FOLDER_PATH"] / "Desktop"

@@ -115,11 +115,11 @@ struct DOCXViewer: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Test checklist 8.0", systemImage: "checklist") { showTests = true }
-                    .labelStyle(.iconOnly).help("Test checklist 8.0")
+                Button("Test checklist 9.0", systemImage: "checklist") { showTests = true }
+                    .labelStyle(.iconOnly).help("Test checklist 9.0")
             }
         }
-        .sheet(isPresented: $showTests) { TestChecklist(version: .desktop) }
+        .sheet(isPresented: $showTests) { TestChecklist(version: .pencil) }
         .fullScreenCover(item: $desktop) { DesktopEditor(input: $0) }
         .overlay {
             if converting {

@@ -1,3 +1,4 @@
+import PencilKit
 import WebKit
 import QuickLook
 import UniformTypeIdentifiers
@@ -2052,6 +2053,13 @@ extension WordCraftTests {
         await session.save(pdf: true)
         let pdf = try XCTUnwrap(session.output)
         XCTAssertGreaterThan(try XCTUnwrap(PDFDocument(url: pdf.url)).pageCount, 0)
+        session.finish(true)
+        await session.save(pdf: true, annotate: true)
+        let notes = try XCTUnwrap(session.annotation)
+        XCTAssertGreaterThan(try XCTUnwrap(PDFDocument(data: notes.file.data)).pageCount, 0)
+        XCTAssertFalse(session.exporting)
+        XCTAssertNil(session.output)
+        XCTAssertFalse(session.canRetry)
     }
 
     @MainActor
@@ -2089,5 +2097,111 @@ extension WordCraftTests {
     func testDesktopChecklist() async throws {
         try await checkListScreen(version: .desktop, expected: "Testliste 8.0")
         XCTAssertTrue(TestProgress().report(version: .desktop).contains("WordCraft 8.0"))
+    }
+}
+
+extension WordCraftTests {
+    private func pencilSample() -> PDFCopy {
+        let bounds = CGRect(x: 0, y: 0, width: 540, height: 720)
+        let data = UIGraphicsPDFRenderer(bounds: bounds).pdfData { renderer in
+            for number in 1...2 {
+                renderer.beginPage()
+                let title = number == 1 ? "Meine Notizen" : "Ergebnisse"
+                title.draw(at: CGPoint(x: 46, y: 53), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24),
+                                                                     .foregroundColor: UIColor.darkGray])
+                for y in stride(from: 134, to: 680, by: 40) {
+                    UIColor.lightGray.setFill()
+                    renderer.cgContext.fill(CGRect(x: 46, y: y, width: 448, height: 1))
+                }
+            }
+        }
+        return PDFCopy(data: data)
+    }
+
+    private func sampleStroke() -> PKDrawing {
+        let points: [PKStrokePoint] = (0...60).map { i in
+            let pos = CGPoint(x: CGFloat(54 + i * 4), y: CGFloat(120 + 9 * sin(Double(i) / 4)))
+            return PKStrokePoint(location: pos,
+                          timeOffset: Double(i) / 60, size: CGSize(width: 6, height: 6),
+                          opacity: 1, force: 0.6, azimuth: 0, altitude: 1)
+        }
+        let path = PKStrokePath(controlPoints: points, creationDate: Date())
+        return PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: .blue), path: path)])
+    }
+
+    @MainActor
+    func testPencilGateToolsAndPages() throws {
+        let book = PencilBook(file: pencilSample(), start: 0)
+        XCTAssertEqual(book.canvas.drawingPolicy, .pencilOnly)
+        for (tip, kind) in [(WritingTip.graphite, PKInkingTool.InkType.pencil), (.ballpoint, .pen),
+                            (.fountain, .fountainPen), (.marker, .marker)] {
+            book.tip = tip
+            XCTAssertEqual((book.canvas.tool as? PKInkingTool)?.inkType, kind)
+        }
+        book.tip = .eraser
+        XCTAssertTrue(book.canvas.tool is PKEraserTool)
+        book.canvas.drawing = sampleStroke()
+        book.active = false
+        XCTAssertFalse(book.canvas.isUserInteractionEnabled)
+        XCTAssertFalse(book.canvas.drawing.strokes.isEmpty)
+        book.move(to: 1)
+        XCTAssertTrue(book.canvas.drawing.strokes.isEmpty)
+        book.move(to: 0)
+        book.active = true
+        XCTAssertTrue(book.canvas.isUserInteractionEnabled)
+        XCTAssertEqual(book.canvas.drawing.strokes.count, 1)
+        XCTAssertTrue(book.dirty)
+        book.saved()
+        book.canvas.drawing = PKDrawing()
+        XCTAssertTrue(book.snapshot().isEmpty)
+        XCTAssertTrue(book.dirty)
+    }
+
+    @MainActor
+    func testPencilPDFOutputHasVisibleInkAndPreservesSource() throws {
+        let sample = pencilSample()
+        let ink = sampleStroke().dataRepresentation()
+        let result = try PencilPaper.export(sample, drawings: [0: ink])
+        let source = try XCTUnwrap(PDFDocument(data: sample.data))
+        let copy = try XCTUnwrap(PDFDocument(data: result.data))
+        XCTAssertEqual(copy.pageCount, source.pageCount)
+        func thumbnail(_ document: PDFDocument, _ index: Int) throws -> Data {
+            let page = try XCTUnwrap(document.page(at: index))
+            return try XCTUnwrap(page.thumbnail(of: CGSize(width: 270, height: 360), for: .cropBox).pngData())
+        }
+        XCTAssertNotEqual(try thumbnail(source, 0), try thumbnail(copy, 0))
+        XCTAssertEqual(try thumbnail(source, 1), try thumbnail(copy, 1))
+        XCTAssertEqual(try PencilPaper.export(sample, drawings: [:]).data, sample.data)
+        XCTAssertThrowsError(try PencilPaper.export(sample, drawings: [2: ink]))
+        XCTAssertThrowsError(try PencilPaper.export(PDFCopy(data: Data()), drawings: [0: ink]))
+        let rendered = try XCTUnwrap(copy.page(at: 0)).thumbnail(of: CGSize(width: 540, height: 720), for: .cropBox)
+        let attachment = XCTAttachment(image: rendered)
+        attachment.name = "PDFNotiz"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testPencilToolbarAndChecklist() async throws {
+        try await checkListScreen(version: .pencil, expected: "Testliste 9.0")
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: PencilPDF(file: pencilSample(), name: "Blatt.pdf"))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(500))
+        let canvas = try XCTUnwrap(descendant(InkCanvas.self, in: window))
+        XCTAssertTrue(canvas.isUserInteractionEnabled)
+        XCTAssertGreaterThan(canvas.bounds.height, 0)
+        canvas.drawing = sampleStroke()
+        try await Task.sleep(for: .milliseconds(400))
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Stiftleiste"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }

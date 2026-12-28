@@ -12,6 +12,27 @@ struct TestGroup: Identifiable {
     let items: [TestStep]
     var id: String { title }
 
+    static let pencil = [
+        TestGroup(title: String(localized: "Pencil group 1"), items: [
+            TestStep(id: 1, title: String(localized: "Pencil title 1"), detail: String(localized: "Pencil step 1")),
+            TestStep(id: 2, title: String(localized: "Pencil title 2"), detail: String(localized: "Pencil step 2")),
+            TestStep(id: 3, title: String(localized: "Pencil title 3"), detail: String(localized: "Pencil step 3")),
+        ]),
+        TestGroup(title: String(localized: "Pencil group 2"), items: [
+            TestStep(id: 4, title: String(localized: "Pencil title 4"), detail: String(localized: "Pencil step 4")),
+            TestStep(id: 5, title: String(localized: "Pencil title 5"), detail: String(localized: "Pencil step 5")),
+            TestStep(id: 6, title: String(localized: "Pencil title 6"), detail: String(localized: "Pencil step 6")),
+            TestStep(id: 7, title: String(localized: "Pencil title 7"), detail: String(localized: "Pencil step 7")),
+        ]),
+        TestGroup(title: String(localized: "Pencil group 3"), items: [
+            TestStep(id: 8, title: String(localized: "Pencil title 8"), detail: String(localized: "Pencil step 8")),
+            TestStep(id: 9, title: String(localized: "Pencil title 9"), detail: String(localized: "Pencil step 9")),
+            TestStep(id: 10, title: String(localized: "Pencil title 10"), detail: String(localized: "Pencil step 10")),
+            TestStep(id: 11, title: String(localized: "Pencil title 11"), detail: String(localized: "Pencil step 11")),
+            TestStep(id: 12, title: String(localized: "Pencil title 12"), detail: String(localized: "Pencil step 12")),
+        ]),
+    ]
+
     static let desktop = [
         TestGroup(title: String(localized: "Desktop group 1"), items: [
             TestStep(id: 1, title: String(localized: "Desktop title 1"), detail: String(localized: "Desktop step 1")),
@@ -237,13 +258,14 @@ struct TestGroup: Identifiable {
 }
 
 enum ChecklistVersion: String {
-    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0", writer = "5.0", colors = "6.0", opening = "7.0", desktop = "8.0"
+    case review = "1.2", writing = "1.6", tour = "2.0", gestures = "3.0", studio = "4.0", writer = "5.0", colors = "6.0", opening = "7.0", desktop = "8.0", pencil = "9.0"
 
     var groups: [TestGroup] {
         switch self {
         case .review: return TestGroup.previous
         case .writing: return TestGroup.writing
         case .tour: return TestGroup.all
+        case .pencil: return TestGroup.pencil
         case .desktop: return TestGroup.desktop
         case .opening: return TestGroup.opening
         case .colors: return TestGroup.colors
@@ -258,6 +280,7 @@ enum ChecklistVersion: String {
         case .review: return String(localized: "Test checklist 1.2")
         case .writing: return String(localized: "Test checklist 1.6")
         case .tour: return String(localized: "Test checklist 2.0")
+        case .pencil: return String(localized: "Test checklist 9.0")
         case .desktop: return String(localized: "Test checklist 8.0")
         case .opening: return String(localized: "Test checklist 7.0")
         case .colors: return String(localized: "Test checklist 6.0")

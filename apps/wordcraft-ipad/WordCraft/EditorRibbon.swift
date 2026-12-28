@@ -479,10 +479,11 @@ struct EditorRibbon: View {
         }
         Divider().frame(height: 52)
         group("WordCraft") {
-            Button("Test checklist 8.0", systemImage: "checklist") { controls.panel = .desktopChecklist }
+            Button("Test checklist 9.0", systemImage: "checklist") { controls.panel = .pencilChecklist }
                 .foregroundStyle(Color.accentColor).fontWeight(.semibold)
                 .padding(.horizontal, 8).frame(minHeight: 44)
             Menu {
+                Button("Test checklist 8.0") { controls.panel = .desktopChecklist }
                 Button("Test checklist 7.0") { controls.panel = .openingChecklist }
                 Button("Test checklist 6.0") { controls.panel = .colorsChecklist }
                 Button("Test checklist 5.0") { controls.panel = .checklist }

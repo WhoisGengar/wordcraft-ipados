@@ -4,6 +4,28 @@ Mit WordCraft bearbeitest du formatierte Texte auf dem iPad. Die App speichert d
 automatisch im RTF-Dokument. DOCX-Dateien kannst du als Kopie importieren und nach dem Bearbeiten
 wieder als DOCX exportieren.
 
+## WordCraft 9.0 – Apple Pencil und PC-Modus 0.22.0
+
+Öffne eine PDF direkt in WordCraft. Tippe auf **Apple Pencil**, um den Schreibmodus zu starten.
+Im PC-Modus erzeugt derselbe Knopf eine PDF-Arbeitskopie des aktuellen Dokuments.
+Im iPad-Editor erreichst du ihn über **PDF → Apple Pencil**. Die App verändert die Quelldatei nicht.
+
+- Wähle Bleistift, Kuli, Füller, Radierer oder Textmarker. Der Farbkreis ändert die Schreibfarbe.
+- Schreibe mit dem Apple Pencil, verschiebe die Seite mit dem Finger und zoome mit zwei Fingern.
+- Erneutes Tippen auf **Apple Pencil** blendet die Werkzeuge aus und sperrt die Zeichenfläche.
+  Deine Striche bleiben sichtbar. Ein weiterer Tipp aktiviert denselben Stift wieder.
+- Der Radierer entfernt ganze neue Striche. Rückgängig und Wiederholen gelten bis zum Seitenwechsel.
+- Wechsle unten mit den Pfeilen oder der Seitenzahl die Seite.
+- Sichere über **PDF-Kopie sichern** unter neuem Namen. Die Kopie enthält feste Notizen.
+  Interaktive Elemente wie Links und Formulare können auf beschrifteten Seiten verloren gehen.
+  Sichere vor dem App-Wechsel. **Fertig** führt zurück. Speichere Textänderungen im PC-Modus separat.
+- Verschlüsselte oder für Anmerkungen gesperrte PDFs werden im Stiftmodus nicht unterstützt.
+- Unter **Datei → Testliste 9.0** findest du 12 Tests.
+
+Für 9.0 bindet das Buildskript die geprüfte [Webausgabe 0.22.0](https://github.com/storytold/wordcraft/releases/tag/v0.22.0)
+statt 0.21.0 ein. Desktop-spezifische Funktionen bleiben plattformabhängig. Der PDF-Arbeitsbereich verwendet
+die nativen iPadOS-Frameworks PDFKit und PencilKit. Er benötigt keine weiteren Downloads.
+
 ## WordCraft 8.0 – PC-Modus
 
 Öffne eine DOCX-Datei und tippe auf **Im PC-Modus bearbeiten**. Die App übergibt die

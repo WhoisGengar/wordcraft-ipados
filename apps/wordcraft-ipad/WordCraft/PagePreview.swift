@@ -10,6 +10,7 @@ struct PagePreview: View {
     @Binding var layout: PageLayout
     @State private var preview: Preview?
     @State private var failure: String?
+    @State private var annotating = false
     @State private var exporting = false
     @State private var actionError: String?
 
@@ -26,6 +27,9 @@ struct PagePreview: View {
                 Divider()
                 if let preview, preview.layout == layout {
                     PageCanvas(document: preview.document)
+                        .fullScreenCover(isPresented: $annotating) {
+                            PencilPDF(file: preview.file, name: filename)
+                        }
                     Divider()
                     HStack {
                         Text(verbatim: String(preview.document.pageCount))
@@ -52,6 +56,10 @@ struct PagePreview: View {
             .navigationTitle("Print preview")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Apple Pencil", systemImage: "applepencil") { annotating = true }
+                        .labelStyle(.titleAndIcon).disabled(preview == nil)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
                 }
@@ -135,7 +143,7 @@ struct PagePreview: View {
     }
 }
 
-private struct PageCanvas: UIViewRepresentable {
+struct PageCanvas: UIViewRepresentable {
     let document: PDFDocument
 
     func makeUIView(context: Context) -> PDFView {

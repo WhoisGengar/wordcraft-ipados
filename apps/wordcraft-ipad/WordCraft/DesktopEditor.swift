@@ -2,7 +2,7 @@ import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
-// The official 0.21.0 distribution shares WordApp with the desktop product.
+// The official 0.22.0 distribution shares WordApp with the desktop product.
 // Its documented page-host protocol transfers file bytes, never device paths.
 struct DesktopInput: Identifiable, Sendable {
     static let extensions = ["docx", "doc", "odt", "rtf", "txt", "html", "htm", "md", "tex"]
@@ -91,9 +91,9 @@ final class DesktopAssets: NSObject, WKURLSchemeHandler {
         let path = url.path
         if path == "/input" { return (source.bytes, "application/octet-stream") }
         let mime = ["/index.html": "text/html; charset=utf-8",
-                    "/wordcraft-web-b872e7deba1bf0a8.js": "text/javascript",
+                    "/wordcraft-web-31334cfd0ac1d6f9.js": "text/javascript",
                     "/snippets/eframe-d31a8450ea12dfc1/inline0.js": "text/javascript",
-                    "/wordcraft-web-b872e7deba1bf0a8_bg.wasm": "application/wasm"]
+                    "/wordcraft-web-31334cfd0ac1d6f9_bg.wasm": "application/wasm"]
         guard let type = mime[path], let root = Bundle.main.resourceURL else { throw URLError(.fileDoesNotExist) }
         let file = root.appendingPathComponent("Desktop").appendingPathComponent(String(path.dropFirst()))
         return (try Data(contentsOf: file, options: .mappedIfSafe), type)
@@ -124,6 +124,8 @@ final class DesktopSession: NSObject, ObservableObject, WKScriptMessageHandler, 
     @Published var dirty = false
     @Published var error: String?
     @Published var output: DesktopOutput?
+    @Published var annotation: PencilInput?
+    private var annotateNextPDF = false
     @Published var exporting = false
     @Published var busy = false
     @Published var stopped = false
@@ -194,6 +196,7 @@ final class DesktopSession: NSObject, ObservableObject, WKScriptMessageHandler, 
     func stop() {
         ready = false
         stopped = true
+        annotateNextPDF = false
         busy = false
         error = String(localized: "PC mode unavailable. The original is unchanged. Unsaved changes may be lost.")
     }
@@ -212,8 +215,9 @@ final class DesktopSession: NSObject, ObservableObject, WKScriptMessageHandler, 
         } catch { stop() }
     }
 
-    func save(pdf: Bool) async {
-        guard let web, ready, !busy else { return }
+    func save(pdf: Bool, annotate: Bool = false) async {
+        guard let web, ready, !busy, !exporting, annotation == nil else { return }
+        annotateNextPDF = pdf && annotate
         busy = true
         do {
             _ = try await web.callAsyncJavaScript("await window.wordcraft.execute(command, {});",
@@ -224,6 +228,7 @@ final class DesktopSession: NSObject, ObservableObject, WKScriptMessageHandler, 
     }
 
     private func writeError() {
+        annotateNextPDF = false
         bytes = Data()
         expected = 0
         busy = false
@@ -254,6 +259,15 @@ final class DesktopSession: NSObject, ObservableObject, WKScriptMessageHandler, 
         case "finish":
             guard expected > 0, bytes.count == expected else { writeError(); return }
             do {
+                if annotateNextPDF {
+                    annotateNextPDF = false
+                    guard (name as NSString).pathExtension.lowercased() == "pdf" else { writeError(); return }
+                    annotation = PencilInput(file: PDFCopy(data: bytes), name: name)
+                    bytes = Data()
+                    expected = 0
+                    busy = false
+                    return
+                }
                 let file = try DesktopOutput(name: name, data: bytes)
                 pending = file
                 output = file
@@ -314,8 +328,14 @@ struct DesktopEditor: View {
                     Text("PC mode").font(.subheadline.bold()).lineLimit(1)
                 }
                 Spacer()
-                Button("Test checklist 8.0", systemImage: "checklist") { showGuide = true }
+                Button("Test checklist 9.0", systemImage: "checklist") { showGuide = true }
                     .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                Button("Apple Pencil", systemImage: "applepencil") {
+                    Task { await session.save(pdf: true, annotate: true) }
+                }
+                .labelStyle(.titleAndIcon).fixedSize()
+                .frame(minHeight: 44)
+                .disabled(!session.ready || session.busy || session.canRetry)
                 Button("PDF") { Task { await session.save(pdf: true) } }
                     .disabled(!session.ready || session.busy || session.canRetry)
                     .frame(minWidth: 44, minHeight: 44)
@@ -348,7 +368,8 @@ struct DesktopEditor: View {
                 }
         }
         .interactiveDismissDisabled()
-        .sheet(isPresented: $showGuide) { TestChecklist(version: .desktop) }
+        .sheet(isPresented: $showGuide) { TestChecklist(version: .pencil) }
+        .fullScreenCover(item: $session.annotation) { PencilPDF(file: $0.file, name: $0.name) }
         .sheet(isPresented: $session.exporting) {
             if let file = session.output {
                 ExportPicker(output: file) { session.finish($0) }

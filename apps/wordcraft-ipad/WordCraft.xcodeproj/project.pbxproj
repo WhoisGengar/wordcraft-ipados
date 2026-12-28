@@ -40,6 +40,7 @@
 		B10000000000000000000003 /* Documents.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000003; };
 		B70000000000000000000001 /* DOCXViewer.swift */ = {isa = PBXBuildFile; fileRef = F70000000000000000000001; };
 		B80000000000000000000001 /* DesktopEditor.swift */ = {isa = PBXBuildFile; fileRef = F80000000000000000000001; };
+		B90000000000000000000001 /* PencilPDF.swift */ = {isa = PBXBuildFile; fileRef = F90000000000000000000001; };
 		B10000000000000000000004 /* SwiftBridgeCore.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004; };
 		B10000000000000000000005 /* WordCraftBridge.swift */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005; };
 		B10000000000000000000006 /* Assets.xcassets */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006; };
@@ -82,6 +83,7 @@
 		F10000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Documents.swift; sourceTree = "<group>"; };
 		F70000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DOCXViewer.swift; sourceTree = "<group>"; };
 		F80000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopEditor.swift; sourceTree = "<group>"; };
+		F90000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PencilPDF.swift; sourceTree = "<group>"; };
 		F10000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordCraftRust/SwiftBridgeCore.swift; sourceTree = DERIVED_FILE_DIR; };
 		F10000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordCraftRust/WordCraftBridge/WordCraftBridge.swift; sourceTree = DERIVED_FILE_DIR; };
 		F10000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -143,6 +145,7 @@
 				F10000000000000000000003,
 				F70000000000000000000001,
 				F80000000000000000000001,
+				F90000000000000000000001,
 				F10000000000000000000006,
 				F10000000000000000000007,
 				F10000000000000000000008,
@@ -245,7 +248,7 @@
             files = ();
             inputPaths = ("$(SRCROOT)/bundle-desktop.py");
             name = "Embed verified offline WordCraft editor";
-            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Desktop/index.html", "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Desktop/wordcraft-web-b872e7deba1bf0a8_bg.wasm");
+            outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Desktop/index.html", "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Desktop/wordcraft-web-31334cfd0ac1d6f9_bg.wasm");
             runOnlyForDeploymentPostprocessing = 0;
             shellPath = /bin/sh;
             shellScript = "exec python3 \"$SRCROOT/bundle-desktop.py\"\n";
@@ -296,6 +299,7 @@
 				B10000000000000000000003,
 				B70000000000000000000001,
 				B80000000000000000000001,
+				B90000000000000000000001,
 				B10000000000000000000004,
 				B10000000000000000000005,
 			);
